@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: api-casino
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/necobot}
+    username: ${DB_USER:necobot_casino}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      schema: casino
+  flyway:
+    schemas: casino
+    default-schema: casino
+  session:
+    jdbc:
+      initialize-schema: never
+  http:
+    clients:
+      read-timeout: 5s
+      connect-timeout: 2s
+
+app:
+  casino:
+    frontend-url: ${CASINO_FRONTEND_URL:http://localhost:4200}
+    guild-id: ${CASINO_GUILD_ID:}
+
+server:
+  port: 8082
+  shutdown: graceful
+  request:
+    header:
+      forwarded:
+        naming: rfc-7239
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
