@@ -37,6 +37,22 @@ public class GameService {
         return rules;
     }
 
+    /** Likes the game; liking it again changes nothing. */
+    GameLike like(String userId, String kind) {
+        get(userId, kind);
+        gameRepository.like(userId, kind);
+
+        return GameLike.of(get(userId, kind));
+    }
+
+    /** Takes the like back; without one, it changes nothing. */
+    GameLike unlike(String userId, String kind) {
+        get(userId, kind);
+        gameRepository.unlike(userId, kind);
+
+        return GameLike.of(get(userId, kind));
+    }
+
     GameList list(String userId, GameQuery query) {
         List<CasinoGameSummary> games = gameRepository.findAll(userId).stream().map(Game::summary).toList();
 

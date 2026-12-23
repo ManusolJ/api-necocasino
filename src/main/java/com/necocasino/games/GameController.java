@@ -2,8 +2,10 @@ package com.necocasino.games;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,5 +48,17 @@ public class GameController {
         Game game = gameService.get(principal.getName(), kind);
 
         return ResponseEntity.ok(CasinoGameDetail.of(game, gameService.rulesOf(kind)));
+    }
+
+    /** Marks the game as one of the player's favourites. */
+    @PutMapping("/{kind}/like")
+    public ResponseEntity<GameLike> like(Principal principal, @PathVariable String kind) {
+        return ResponseEntity.ok(gameService.like(principal.getName(), kind));
+    }
+
+    /** Takes the game out of the player's favourites. */
+    @DeleteMapping("/{kind}/like")
+    public ResponseEntity<GameLike> unlike(Principal principal, @PathVariable String kind) {
+        return ResponseEntity.ok(gameService.unlike(principal.getName(), kind));
     }
 }

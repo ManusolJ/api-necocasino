@@ -9,7 +9,7 @@ public record CasinoWallet(
     Exchange exchange
 ) {
 
-    /** The rates; excluded means the player opted out of the bot, which blocks both directions. */
+    /** The rates; excluded means an admin shut the player out of the bot, which blocks both ways. */
     public record Exchange(
         int buyChipsPerPoint,
         int cashOutChipsPerPoint,

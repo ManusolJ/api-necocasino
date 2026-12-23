@@ -10,7 +10,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
-/** Reads the catalogue, with each game's likes. */
+/** The catalogue, and who likes each game. */
 @Repository
 public class GameRepository {
 
@@ -23,6 +23,19 @@ public class GameRepository {
             """;
 
     private static final String FIND = FIND_ALL + "WHERE g.kind = :kind";
+
+    private static final String LIKE =
+        """
+            INSERT INTO casino_game_likes (user_id, game, created_at)
+            VALUES (:userId, :kind, now())
+            ON CONFLICT DO NOTHING
+            """;
+
+    private static final String UNLIKE =
+        """
+            DELETE FROM casino_game_likes
+            WHERE user_id = :userId AND game = :kind
+            """;
 
     private final JdbcClient db;
 
@@ -41,6 +54,14 @@ public class GameRepository {
             .param("kind", kind)
             .query(GameRepository::toGame)
             .optional();
+    }
+
+    void like(String userId, String kind) {
+        db.sql(LIKE).param("userId", userId).param("kind", kind).update();
+    }
+
+    void unlike(String userId, String kind) {
+        db.sql(UNLIKE).param("userId", userId).param("kind", kind).update();
     }
 
     private static Game toGame(ResultSet row, int rowNumber) throws SQLException {
