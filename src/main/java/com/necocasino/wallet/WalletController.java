@@ -1,0 +1,58 @@
+package com.necocasino.wallet;
+
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+
+import java.security.Principal;
+import java.time.Clock;
+import java.util.UUID;
+
+/** The player's balances and the exchange between points and chips. */
+@RestController
+@RequestMapping(path = "/api/wallet", produces = MediaType.APPLICATION_JSON_VALUE)
+public class WalletController {
+
+    private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+
+    private final Clock clock;
+    private final WalletService walletService;
+    private final ExchangeService exchangeService;
+
+    public WalletController(Clock clock, WalletService walletService, ExchangeService exchangeService) {
+        this.clock = clock;
+        this.walletService = walletService;
+        this.exchangeService = exchangeService;
+    }
+
+    /** The balances, the rates and today's cash-out window. */
+    @GetMapping
+    public ResponseEntity<CasinoWallet> wallet(Principal principal) {
+        return ResponseEntity.ok(walletService.getWallet(principal.getName(), clock.instant()));
+    }
+
+    /** Spends points on chips. */
+    @PostMapping("/buy")
+    public ResponseEntity<ExchangeResponse> buy(
+        Principal principal,
+        @RequestHeader(IDEMPOTENCY_KEY) UUID key,
+        @RequestBody @Valid ExchangeRequest request) {
+        return ResponseEntity.ok(exchangeService.buy(principal.getName(), key, request.points()));
+    }
+
+    /** Turns chips back into the points asked for. */
+    @PostMapping("/cash-out")
+    public ResponseEntity<ExchangeResponse> cashOut(
+        Principal principal,
+        @RequestHeader(IDEMPOTENCY_KEY) UUID key,
+        @RequestBody @Valid ExchangeRequest request) {
+        return ResponseEntity.ok(exchangeService.cashOut(principal.getName(), key, request.points()));
+    }
+}
