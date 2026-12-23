@@ -5,7 +5,7 @@ public record ErrorDto(
     Detail error
 ) {
 
-    static ErrorDto of(ErrorCode errorCode) {
+    public static ErrorDto of(ErrorCode errorCode) {
         return new ErrorDto(new Detail(errorCode.code()));
     }
 
