@@ -10,10 +10,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.necocasino.BotDatabase;
 import com.necocasino.FakeDiscord;
 import com.necocasino.IntegrationTest;
+import com.necocasino.Race;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -22,9 +24,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -34,12 +33,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Points and chips change hands exactly once, within the rules, or not at all. */
+/** Points and chips change hands exactly once, within the rules, or not at all. Each test plays as a new player. */
 @IntegrationTest
 class ExchangeTest {
 
     private static final String BUY = "/api/wallet/buy";
     private static final String CASH_OUT = "/api/wallet/cash-out";
+
+    private final String userId = UUID.randomUUID().toString();
 
     @Autowired
     private MockMvc mvc;
@@ -50,6 +51,9 @@ class ExchangeTest {
     @Autowired
     private BotDatabase bot;
 
+    @Autowired
+    private ExchangeService exchangeService;
+
     @BeforeEach
     void setUp() {
         db.sql("TRUNCATE casino_players, casino_ledger, casino_idempotency_keys").update();
@@ -58,7 +62,7 @@ class ExchangeTest {
                 INSERT INTO casino_players (user_id, display_name, avatar_url, created_at, profile_updated_at)
                 VALUES (?, 'Manu', '', now(), now())
                 """)
-            .param(FakeDiscord.USER_ID)
+            .param(userId)
             .update();
     }
 
@@ -146,7 +150,7 @@ class ExchangeTest {
         expectRefusal(exchange(BUY, 1), 403, "excluded");
         expectRefusal(exchange(CASH_OUT, 1), 403, "excluded");
         mvc
-            .perform(get("/api/wallet").with(user(FakeDiscord.USER_ID)))
+            .perform(get("/api/wallet").with(user(userId)))
             .andExpect(jsonPath("$.exchange.excluded").value(true));
     }
 
@@ -184,12 +188,34 @@ class ExchangeTest {
     }
 
     @Test
+    void refusesABodyLargerThanAnyTheSiteSends() throws Exception {
+        startWith(100, 0);
+
+        expectRefusal(send(BUY, "{\"points\": 1}" + " ".repeat(16 * 1024), UUID.randomUUID().toString()), 400,
+            "invalid_body");
+        assertThat(bot.points()).isEqualTo(100);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {BUY, CASH_OUT})
+    void slowsDownAPlayerWhoExchangesTooOften(String path) throws Exception {
+        List<Integer> statuses = new ArrayList<>();
+
+        for (int i = 0; i < 15; i++) {
+            statuses.add(exchange(path, 0).andReturn().getResponse().getStatus());
+        }
+
+        assertThat(statuses.subList(0, 10)).containsOnly(422);
+        assertThat(statuses).contains(429);
+    }
+
+    @Test
     void neverSpendsTheSamePointsTwiceInARace() throws Exception {
         startWith(30, 0);
 
-        List<Integer> statuses = race(20, () -> exchange(BUY, 10));
+        int accepted = Race.run(20, () -> exchangeService.buy(userId, UUID.randomUUID(), 10));
 
-        assertThat(statuses).filteredOn(status -> status == 200).hasSize(3);
+        assertThat(accepted).isEqualTo(3);
         assertThat(bot.points()).isZero();
         assertThat(chips()).isEqualTo(3000);
         assertThat(ledgerRows()).isEqualTo(3);
@@ -199,9 +225,9 @@ class ExchangeTest {
     void neverPassesTheDailyLimitInARace() throws Exception {
         startWith(0, 1_000_000);
 
-        List<Integer> statuses = race(20, () -> exchange(CASH_OUT, 30));
+        int accepted = Race.run(20, () -> exchangeService.cashOut(userId, UUID.randomUUID(), 30));
 
-        assertThat(statuses).filteredOn(status -> status == 200).hasSize(3);
+        assertThat(accepted).isEqualTo(3);
         assertThat(bot.points()).isEqualTo(90);
     }
 
@@ -210,12 +236,12 @@ class ExchangeTest {
         startWith(100, 0);
         UUID key = UUID.randomUUID();
 
-        assertThat(race(10, () -> exchange(BUY, 10, key))).containsOnly(200);
+        assertThat(Race.run(10, () -> exchangeService.buy(userId, key, 10))).isEqualTo(10);
         assertThat(bot.points()).isEqualTo(90);
     }
 
     private void startWith(int points, int chips) {
-        bot.resetTo(FakeDiscord.USER_ID, points);
+        bot.resetTo(userId, points);
         db.sql("UPDATE casino_players SET chips = ?").param(chips).update();
     }
 
@@ -229,7 +255,7 @@ class ExchangeTest {
 
     private ResultActions send(String path, String body, String key) throws Exception {
         return mvc.perform(post(path)
-            .with(user(FakeDiscord.USER_ID))
+            .with(user(userId))
             .with(csrf())
             .header("Idempotency-Key", key)
             .contentType(MediaType.APPLICATION_JSON)
@@ -246,7 +272,7 @@ class ExchangeTest {
                 INSERT INTO casino_ledger (user_id, guild_id, kind, chips_delta, points_delta, created_at)
                 VALUES (?, ?, 'cash_out', 0, ?, ?)
                 """)
-            .params(FakeDiscord.USER_ID, guildId, points, at.atOffset(ZoneOffset.UTC))
+            .params(userId, guildId, points, at.atOffset(ZoneOffset.UTC))
             .update();
     }
 
@@ -256,30 +282,5 @@ class ExchangeTest {
 
     private int ledgerRows() {
         return db.sql("SELECT count(*) FROM casino_ledger").query(Integer.class).single();
-    }
-
-    private List<Integer> race(int attempts, Attempt attempt) throws Exception {
-        try (ExecutorService executor = Executors.newFixedThreadPool(attempts)) {
-            List<Future<Integer>> running = new ArrayList<>();
-
-            for (int i = 0; i < attempts; i++) {
-                running.add(executor.submit(() -> attempt.run().andReturn().getResponse().getStatus()));
-            }
-
-            List<Integer> statuses = new ArrayList<>();
-
-            for (Future<Integer> result : running) {
-                statuses.add(result.get());
-            }
-
-            return statuses;
-        }
-    }
-
-    /** One of the requests in a race. */
-    @FunctionalInterface
-    private interface Attempt {
-
-        ResultActions run() throws Exception;
     }
 }

@@ -20,17 +20,14 @@ import com.jayway.jsonpath.JsonPath;
 
 import com.necocasino.FakeCoin;
 import com.necocasino.IntegrationTest;
+import com.necocasino.Race;
 import com.necocasino.TurnGame;
-import com.necocasino.error.ApiException;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -270,7 +267,7 @@ class RoundTest {
     void settlesALeftRoundOnceHoweverManyTry() throws Exception {
         letExpire(openTurns());
 
-        race(10, () -> roundSweep.settleExpired());
+        Race.run(10, () -> roundSweep.settleExpired());
 
         assertThat(movements()).containsExactly(-100, 100);
         assertThat(chips()).isEqualTo(1000);
@@ -298,7 +295,7 @@ class RoundTest {
     @Test
     void opensOneOfManyRoundsAtOnce() throws Exception {
         int accepted =
-            race(20, () -> roundService.open(userId, UUID.randomUUID(), TurnGame.KIND, 100, NO_INPUT));
+            Race.run(20, () -> roundService.open(userId, UUID.randomUUID(), TurnGame.KIND, 100, NO_INPUT));
 
         assertThat(accepted).isEqualTo(1);
         assertThat(movements()).containsExactly(-100);
@@ -309,7 +306,7 @@ class RoundTest {
         int round = openTurns();
 
         int accepted =
-            race(20, () -> roundService.act(userId, UUID.randomUUID(), round, 0, "double", NO_INPUT));
+            Race.run(20, () -> roundService.act(userId, UUID.randomUUID(), round, 0, "double", NO_INPUT));
 
         assertThat(accepted).isEqualTo(1);
         assertThat(movements()).containsExactly(-100, -100);
@@ -420,34 +417,5 @@ class RoundTest {
             .param(userId)
             .query(Integer.class)
             .list();
-    }
-
-    /** Runs the same thing many times at once, and tells how many weren't refused. */
-    private int race(int attempts, Runnable attempt) throws Exception {
-        try (ExecutorService executor = Executors.newFixedThreadPool(attempts)) {
-            List<Future<Boolean>> running = new ArrayList<>();
-
-            for (int i = 0; i < attempts; i++) {
-                running.add(executor.submit(() -> isAccepted(attempt)));
-            }
-
-            int accepted = 0;
-
-            for (Future<Boolean> result : running) {
-                accepted += result.get() ? 1 : 0;
-            }
-
-            return accepted;
-        }
-    }
-
-    private boolean isAccepted(Runnable attempt) {
-        try {
-            attempt.run();
-
-            return true;
-        } catch (ApiException ex) {
-            return false;
-        }
     }
 }

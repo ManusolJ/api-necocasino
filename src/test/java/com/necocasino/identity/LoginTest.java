@@ -20,6 +20,7 @@ import jakarta.servlet.http.Cookie;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,12 +32,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
-/** Every way through the Discord login, and what the session allows afterwards. */
+/** Every way through the Discord login, and what the session allows afterwards. Each test comes from its own address. */
 @IntegrationTest
 class LoginTest {
 
     private static final String SITE = "http://localhost:4200";
     private static final String SESSION_COOKIE = "SESSION";
+
+    private final String visitorIp = UUID.randomUUID().toString();
 
     @Autowired
     private MockMvc mvc;
@@ -137,6 +140,27 @@ class LoginTest {
     }
 
     @Test
+    void sendsAVisitorWhoStartsTooManyLoginsBack() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            assertThat(startLogin().getRedirectedUrl()).startsWith("https://discord.com/");
+        }
+
+        assertThat(startLogin().getRedirectedUrl()).isEqualTo(SITE + "/auth?error=rate_limited");
+        assertThat(startLogin("another-visitor").getRedirectedUrl()).startsWith("https://discord.com/");
+        assertThat(db.sql("SELECT count(*) FROM spring_session").query(Integer.class).single()).isEqualTo(11);
+    }
+
+    @Test
+    void countsAWholeIpv6NetworkAsOneVisitor() throws Exception {
+        for (int i = 1; i <= 10; i++) {
+            startLogin("2001:db8:1:2::" + i);
+        }
+
+        assertThat(startLogin("2001:db8:1:2:ffff::1").getRedirectedUrl()).isEqualTo(SITE + "/auth?error=rate_limited");
+        assertThat(startLogin("2001:db8:1:3::1").getRedirectedUrl()).startsWith("https://discord.com/");
+    }
+
+    @Test
     void answers401WithoutASessionAndNeverCreatesOne() throws Exception {
         mvc
             .perform(get("/api/me"))
@@ -176,7 +200,11 @@ class LoginTest {
     }
 
     private MockHttpServletResponse startLogin() throws Exception {
-        return responseOf(mvc.perform(get("/oauth2/authorization/discord")).andReturn());
+        return startLogin(visitorIp);
+    }
+
+    private MockHttpServletResponse startLogin(String ip) throws Exception {
+        return responseOf(mvc.perform(get("/oauth2/authorization/discord").header("CF-Connecting-IP", ip)).andReturn());
     }
 
     private MockHttpServletResponse finishLogin(MockHttpServletResponse start) throws Exception {
