@@ -19,6 +19,10 @@ spring:
     timeout: 7d
     jdbc:
       initialize-schema: never
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
   jackson:
     deserialization:
       accept-float-as-int: false
@@ -59,11 +63,15 @@ app:
     cash-out-limit-points: 100
     time-zone: Europe/Madrid
   rate-limit:
+    logins-per-minute: 10
+    exchanges-per-minute: 10
     round-requests-per-second: 5
 
 server:
   port: 8082
   shutdown: graceful
+  tomcat:
+    max-http-form-post-size: 16KB
   servlet:
     session:
       cookie:
