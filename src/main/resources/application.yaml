@@ -58,6 +58,8 @@ app:
     cash-out-chips-per-point: 150
     cash-out-limit-points: 100
     time-zone: Europe/Madrid
+  rate-limit:
+    round-requests-per-second: 5
 
 server:
   port: 8082
