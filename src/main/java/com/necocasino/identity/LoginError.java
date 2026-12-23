@@ -5,6 +5,7 @@ enum LoginError {
 
     NOT_MEMBER("not_member"),
     STATE_MISMATCH("state_mismatch"),
+    RATE_LIMITED("rate_limited"),
     DISCORD_UNAVAILABLE("discord_unavailable");
 
     private final String code;
