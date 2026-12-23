@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
+import com.necocasino.ratelimit.RateLimits;
+
 import java.security.Principal;
 import java.time.Clock;
 import java.util.UUID;
@@ -23,11 +25,14 @@ public class WalletController {
     private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
     private final Clock clock;
+    private final RateLimits rateLimits;
     private final WalletService walletService;
     private final ExchangeService exchangeService;
 
-    public WalletController(Clock clock, WalletService walletService, ExchangeService exchangeService) {
+    public WalletController(
+        Clock clock, RateLimits rateLimits, WalletService walletService, ExchangeService exchangeService) {
         this.clock = clock;
+        this.rateLimits = rateLimits;
         this.walletService = walletService;
         this.exchangeService = exchangeService;
     }
@@ -44,6 +49,8 @@ public class WalletController {
         Principal principal,
         @RequestHeader(IDEMPOTENCY_KEY) UUID key,
         @RequestBody @Valid ExchangeRequest request) {
+        rateLimits.checkExchange(principal.getName());
+
         return ResponseEntity.ok(exchangeService.buy(principal.getName(), key, request.points()));
     }
 
@@ -53,6 +60,8 @@ public class WalletController {
         Principal principal,
         @RequestHeader(IDEMPOTENCY_KEY) UUID key,
         @RequestBody @Valid ExchangeRequest request) {
+        rateLimits.checkExchange(principal.getName());
+
         return ResponseEntity.ok(exchangeService.cashOut(principal.getName(), key, request.points()));
     }
 }

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 
 import com.necocasino.error.ErrorDto;
-import com.necocasino.ratelimit.RoundRateLimiter;
+import com.necocasino.ratelimit.RateLimits;
 
 import java.security.Principal;
 import java.util.UUID;
@@ -26,14 +26,14 @@ public class RoundController {
 
     private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
+    private final RateLimits rateLimits;
     private final RoundSweep roundSweep;
     private final RoundService roundService;
-    private final RoundRateLimiter roundRateLimiter;
 
-    public RoundController(RoundSweep roundSweep, RoundService roundService, RoundRateLimiter roundRateLimiter) {
+    public RoundController(RateLimits rateLimits, RoundSweep roundSweep, RoundService roundService) {
+        this.rateLimits = rateLimits;
         this.roundSweep = roundSweep;
         this.roundService = roundService;
-        this.roundRateLimiter = roundRateLimiter;
     }
 
     /** The round to go on with when the game's screen loads. */
@@ -52,7 +52,7 @@ public class RoundController {
         @RequestHeader(IDEMPOTENCY_KEY) UUID key,
         @RequestBody @Valid OpenRequest request) {
         String userId = principal.getName();
-        roundRateLimiter.check(userId);
+        rateLimits.checkRound(userId);
         roundSweep.settleExpired(userId);
 
         return ResponseEntity.ok(roundService.open(userId, key, kind, request.entryChips(), request.input()));
@@ -66,7 +66,7 @@ public class RoundController {
         @RequestHeader(IDEMPOTENCY_KEY) UUID key,
         @RequestBody @Valid ActionRequest request) {
         String userId = principal.getName();
-        roundRateLimiter.check(userId);
+        rateLimits.checkRound(userId);
         roundSweep.settleExpired(userId);
 
         return ResponseEntity.ok(
