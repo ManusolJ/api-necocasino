@@ -19,6 +19,12 @@ public class LedgerRepository {
             RETURNING id
             """;
 
+    private static final String INSERT_ROUND =
+        """
+            INSERT INTO casino_ledger (user_id, round_id, kind, chips_delta, created_at)
+            VALUES (:userId, :roundId, :kind, :chipsDelta, :createdAt)
+            """;
+
     private static final String SUM_CASHED_OUT =
         """
             SELECT COALESCE(SUM(points_delta), 0)
@@ -28,10 +34,11 @@ public class LedgerRepository {
 
     private static final String FIND_PAGE =
         """
-            SELECT id, kind, chips_delta, points_delta, round_id, NULL AS game, created_at
-            FROM casino_ledger
-            WHERE user_id = :userId AND id < :before AND kind IN (:kinds)
-            ORDER BY id DESC
+            SELECT l.id, l.kind, l.chips_delta, l.points_delta, l.round_id, r.game, l.created_at
+            FROM casino_ledger l
+            LEFT JOIN casino_rounds r ON r.id = l.round_id
+            WHERE l.user_id = :userId AND l.id < :before AND l.kind IN (:kinds)
+            ORDER BY l.id DESC
             LIMIT :limit
             """;
 
@@ -56,6 +63,17 @@ public class LedgerRepository {
             .single();
 
         return new CasinoLedgerEntry(id, kind.code(), chipsDelta, pointsDelta, null, null, createdAt);
+    }
+
+    /** Records a round's charge or prize. */
+    public void recordRound(String userId, int roundId, LedgerKind kind, int chipsDelta, Instant createdAt) {
+        db.sql(INSERT_ROUND)
+            .param("userId", userId)
+            .param("roundId", roundId)
+            .param("kind", kind.code())
+            .param("chipsDelta", chipsDelta)
+            .param("createdAt", createdAt.atOffset(ZoneOffset.UTC))
+            .update();
     }
 
     /** Points the player has cashed out since then, whatever guild they went to. */
