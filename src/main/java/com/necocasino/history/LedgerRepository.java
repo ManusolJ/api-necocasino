@@ -1,0 +1,81 @@
+package com.necocasino.history;
+
+import org.springframework.stereotype.Repository;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+
+/** The append-only record of every chip movement. */
+@Repository
+public class LedgerRepository {
+
+    private static final String INSERT_EXCHANGE =
+        """
+            INSERT INTO casino_ledger (user_id, guild_id, kind, chips_delta, points_delta, created_at)
+            VALUES (:userId, :guildId, :kind, :chipsDelta, :pointsDelta, :createdAt)
+            RETURNING id
+            """;
+
+    private static final String SUM_CASHED_OUT =
+        """
+            SELECT COALESCE(SUM(points_delta), 0)
+            FROM casino_ledger
+            WHERE user_id = :userId AND kind = 'cash_out' AND created_at >= :since
+            """;
+
+    private static final String FIND_PAGE =
+        """
+            SELECT id, kind, chips_delta, points_delta, round_id, NULL AS game, created_at
+            FROM casino_ledger
+            WHERE user_id = :userId AND id < :before AND kind IN (:kinds)
+            ORDER BY id DESC
+            LIMIT :limit
+            """;
+
+    private final JdbcClient db;
+
+    public LedgerRepository(JdbcClient db) {
+        this.db = db;
+    }
+
+    /** Records a buy or a cash-out and returns it as the site reads it. */
+    public CasinoLedgerEntry recordExchange(
+        String userId, String guildId, LedgerKind kind, int chipsDelta, int pointsDelta, Instant createdAt) {
+        int id = db
+            .sql(INSERT_EXCHANGE)
+            .param("userId", userId)
+            .param("guildId", guildId)
+            .param("kind", kind.code())
+            .param("chipsDelta", chipsDelta)
+            .param("pointsDelta", pointsDelta)
+            .param("createdAt", createdAt.atOffset(ZoneOffset.UTC))
+            .query(Integer.class)
+            .single();
+
+        return new CasinoLedgerEntry(id, kind.code(), chipsDelta, pointsDelta, null, null, createdAt);
+    }
+
+    /** Points the player has cashed out since then, whatever guild they went to. */
+    public int sumCashedOutPoints(String userId, Instant since) {
+        return db
+            .sql(SUM_CASHED_OUT)
+            .param("userId", userId)
+            .param("since", since.atOffset(ZoneOffset.UTC))
+            .query(Integer.class)
+            .single();
+    }
+
+    List<CasinoLedgerEntry> findPage(String userId, int before, HistoryGroup group, int limit) {
+        return db
+            .sql(FIND_PAGE)
+            .param("userId", userId)
+            .param("before", before)
+            .param("kinds", group.kinds().stream().map(LedgerKind::code).toList())
+            .param("limit", limit)
+            .query(CasinoLedgerEntry.class)
+            .list();
+    }
+}

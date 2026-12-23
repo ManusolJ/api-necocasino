@@ -1,0 +1,21 @@
+package com.necocasino.history;
+
+/** Why a player's chips moved. */
+public enum LedgerKind {
+
+    BUY("buy"),
+    CASH_OUT("cash_out"),
+    ROUND_CHARGE("round_charge"),
+    ROUND_PRIZE("round_prize"),
+    ROUND_REFUND("round_refund");
+
+    private final String code;
+
+    LedgerKind(String code) {
+        this.code = code;
+    }
+
+    public String code() {
+        return code;
+    }
+}
