@@ -1,0 +1,200 @@
+package com.necocasino.identity;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+
+import com.jayway.jsonpath.JsonPath;
+
+import com.necocasino.FakeDiscord;
+import com.necocasino.IntegrationTest;
+
+import jakarta.servlet.http.Cookie;
+
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+
+/** Every way through the Discord login, and what the session allows afterwards. */
+@IntegrationTest
+class LoginTest {
+
+    private static final String SITE = "http://localhost:4200";
+    private static final String SESSION_COOKIE = "SESSION";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcClient db;
+
+    @Autowired
+    private FakeDiscord discord;
+
+    @BeforeEach
+    void setUp() {
+        discord.reset();
+        db.sql("DELETE FROM casino_players").update();
+        db.sql("DELETE FROM spring_session").update();
+    }
+
+    @Test
+    void logsAMemberIn() throws Exception {
+        MockHttpServletResponse login = logIn();
+
+        assertThat(login.getRedirectedUrl()).isEqualTo(SITE + "/");
+        assertThat(login.getHeader(HttpHeaders.SET_COOKIE)).contains("HttpOnly", "Secure", "SameSite=Lax");
+
+        mvc
+            .perform(get("/api/me").cookie(login.getCookie(SESSION_COOKIE)))
+            .andExpect(status().isOk())
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
+            .andExpect(jsonPath("$.user.id").value(FakeDiscord.USER_ID))
+            .andExpect(jsonPath("$.user.displayName").value("Manu"))
+            .andExpect(jsonPath("$.user.avatarUrl").value(
+                "https://cdn.discordapp.com/avatars/" + FakeDiscord.USER_ID + "/a1b2c3d4.png?size=64"))
+            .andExpect(jsonPath("$.guild.id").value(FakeDiscord.GUILD_ID))
+            .andExpect(jsonPath("$.guild.name").value("Lobotomites"))
+            .andExpect(jsonPath("$.guild.iconUrl").isEmpty());
+    }
+
+    @Test
+    void refreshesTheProfileAndKeepsTheChipsOnTheNextLogin() throws Exception {
+        logIn();
+        db.sql("UPDATE casino_players SET chips = 500").update();
+        discord.renameMember("Manolo");
+
+        logIn();
+
+        assertThat(db.sql("SELECT display_name FROM casino_players").query(String.class).single()).isEqualTo("Manolo");
+        assertThat(db.sql("SELECT chips FROM casino_players").query(Integer.class).single()).isEqualTo(500);
+    }
+
+    @Test
+    void neverGivesANonMemberASession() throws Exception {
+        discord.removeMember();
+
+        MockHttpServletResponse login = logIn();
+
+        assertThat(login.getRedirectedUrl()).isEqualTo(SITE + "/auth?error=not_member");
+        assertThat(db.sql("SELECT count(*) FROM casino_players").query(Integer.class).single()).isZero();
+        assertThat(db
+            .sql("SELECT count(*) FROM spring_session WHERE principal_name IS NOT NULL")
+            .query(Integer.class)
+            .single()).isZero();
+    }
+
+    @Test
+    void refusesATamperedState() throws Exception {
+        mvc
+            .perform(get("/login/oauth2/code/discord")
+                .param("code", "code")
+                .param("state", "tampered")
+                .cookie(startLogin().getCookie(SESSION_COOKIE)))
+            .andExpect(redirectedUrl(SITE + "/auth?error=state_mismatch"));
+    }
+
+    @Test
+    void returnsWithoutAnErrorWhenTheUserCancels() throws Exception {
+        MockHttpServletResponse start = startLogin();
+
+        mvc
+            .perform(get("/login/oauth2/code/discord")
+                .param("error", "access_denied")
+                .param("state", queryParam(start.getRedirectedUrl(), "state"))
+                .cookie(start.getCookie(SESSION_COOKIE)))
+            .andExpect(redirectedUrl(SITE + "/auth"));
+    }
+
+    @Test
+    void reportsDiscordDownWhileTradingTheCode() throws Exception {
+        discord.failTokens();
+
+        assertThat(logIn().getRedirectedUrl()).isEqualTo(SITE + "/auth?error=discord_unavailable");
+    }
+
+    @Test
+    void reportsDiscordDownWhileCheckingTheGuild() throws Exception {
+        discord.failMembers();
+
+        assertThat(logIn().getRedirectedUrl()).isEqualTo(SITE + "/auth?error=discord_unavailable");
+    }
+
+    @Test
+    void answers401WithoutASessionAndNeverCreatesOne() throws Exception {
+        mvc
+            .perform(get("/api/me"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(cookie().doesNotExist(SESSION_COOKIE))
+            .andExpect(jsonPath("$.error.code").value("not_authenticated"));
+        mvc
+            .perform(post("/api/me"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(cookie().doesNotExist(SESSION_COOKIE))
+            .andExpect(jsonPath("$.error.code").value("not_authenticated"));
+
+        assertThat(db.sql("SELECT count(*) FROM spring_session").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void logsOutOnlyWithTheToken() throws Exception {
+        Cookie session = logIn().getCookie(SESSION_COOKIE);
+
+        mvc
+            .perform(post("/logout").cookie(session))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("csrf_invalid"));
+
+        String csrf = mvc.perform(get("/api/csrf").cookie(session)).andReturn().getResponse().getContentAsString();
+
+        mvc
+            .perform(post("/logout")
+                .cookie(session)
+                .header(JsonPath.read(csrf, "$.headerName"), JsonPath.<String>read(csrf, "$.token")))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/me").cookie(session)).andExpect(status().isUnauthorized());
+    }
+
+    private MockHttpServletResponse logIn() throws Exception {
+        return finishLogin(startLogin());
+    }
+
+    private MockHttpServletResponse startLogin() throws Exception {
+        return responseOf(mvc.perform(get("/oauth2/authorization/discord")).andReturn());
+    }
+
+    private MockHttpServletResponse finishLogin(MockHttpServletResponse start) throws Exception {
+        return responseOf(mvc
+            .perform(get("/login/oauth2/code/discord")
+                .param("code", "code")
+                .param("state", queryParam(start.getRedirectedUrl(), "state"))
+                .cookie(start.getCookie(SESSION_COOKIE)))
+            .andReturn());
+    }
+
+    private MockHttpServletResponse responseOf(MvcResult result) {
+        return result.getResponse();
+    }
+
+    private String queryParam(String url, String name) {
+        String value = UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst(name);
+
+        return URLDecoder.decode(value, StandardCharsets.UTF_8);
+    }
+}
