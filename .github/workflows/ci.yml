@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -33,3 +33,51 @@ jobs:
 
       - name: Maven verify
         run: ./mvnw -B -ntp verify
+
+  deploy:
+    name: Deploy to server
+    runs-on: ubuntu-latest
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    timeout-minutes: 15
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - name: Install cloudflared
+        env:
+          CLOUDFLARED_VERSION: "2026.12.2"
+          CLOUDFLARED_SHA256: "a260a36f2ca67f64f71c8cdfda0e1c7a5c8bc32c6da0bb186f4a3e4481a11ac9"
+        run: |
+          curl -fsSL --output cloudflared.deb "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64.deb"
+          echo "${CLOUDFLARED_SHA256}  cloudflared.deb" | sha256sum --check --strict
+          sudo dpkg -i cloudflared.deb
+
+      - name: Setup SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SERVER_HOST_KEY: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICeNQfI5G6A5qbpbGYoDbc/RPdqrPs2j3Y6einMA/T6f"
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          (umask 077 && echo "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519)
+          echo "deploy.necobotultimus.org $SERVER_HOST_KEY" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'EOF'
+          Host deploy.necobotultimus.org
+              User manu
+              IdentityFile ~/.ssh/id_ed25519
+              ProxyCommand cloudflared access ssh --hostname %h
+              StrictHostKeyChecking yes
+          EOF
+
+      - name: Deploy
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          ssh deploy.necobotultimus.org bash -s -- "$DEPLOY_SHA" <<'REMOTE'
+          set -euo pipefail
+          cd ~/api-casino
+          git fetch --quiet origin
+          git reset --hard "$1"
+          bash deploy.sh
+          REMOTE

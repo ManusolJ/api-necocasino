@@ -12,9 +12,10 @@ services:
     container_name: api-casino
     restart: unless-stopped
     mem_limit: 512m
+    security_opt: ["no-new-privileges:true"]
     env_file: [.env]
     ports:
-      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:8083:8082"
     networks: [homelab]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8082/actuator/health"]
