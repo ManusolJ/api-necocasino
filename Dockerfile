@@ -19,6 +19,6 @@ COPY --from=build /workspace/target/api-casino-*.jar /app/app.jar
 
 EXPOSE 8082
 
-ENV JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+ENV JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError"
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
