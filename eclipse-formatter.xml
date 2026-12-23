@@ -13,6 +13,8 @@
     <setting id="org.eclipse.jdt.core.formatter.blank_lines_before_method" value="1"/>
     <setting id="org.eclipse.jdt.core.formatter.blank_lines_after_imports" value="1"/>
     <setting id="org.eclipse.jdt.core.formatter.alignment_for_assignment" value="16"/>
+    <setting id="org.eclipse.jdt.core.formatter.alignment_for_enum_constants" value="49"/>
+    <setting id="org.eclipse.jdt.core.formatter.alignment_for_arguments_in_enum_constant" value="0"/>
     <setting id="org.eclipse.jdt.core.formatter.join_lines_in_comments" value="false"/>
     <setting id="org.eclipse.jdt.core.formatter.blank_lines_before_package" value="0"/>
     <setting id="org.eclipse.jdt.core.formatter.blank_lines_before_imports" value="1"/>
