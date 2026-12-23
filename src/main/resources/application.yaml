@@ -16,8 +16,12 @@ spring:
     schemas: casino
     default-schema: casino
   session:
+    timeout: 7d
     jdbc:
       initialize-schema: never
+  jackson:
+    deserialization:
+      accept-float-as-int: false
   http:
     clients:
       read-timeout: 5s
@@ -49,6 +53,11 @@ app:
     client-id: ${DISCORD_CLIENT_ID:}
     client-secret: ${DISCORD_CLIENT_SECRET:}
     bot-token: ${DISCORD_BOT_TOKEN:}
+  exchange:
+    buy-chips-per-point: 100
+    cash-out-chips-per-point: 150
+    cash-out-limit-points: 100
+    time-zone: Europe/Madrid
 
 server:
   port: 8082
@@ -59,6 +68,7 @@ server:
         secure: true
         http-only: true
         same-site: lax
+        max-age: 365d
   request:
     header:
       forwarded:
@@ -70,3 +80,7 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      probes:
+        enabled: false
