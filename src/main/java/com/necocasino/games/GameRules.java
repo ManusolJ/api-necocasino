@@ -37,6 +37,14 @@ public interface GameRules {
         throw new IllegalStateException(kind() + " settles its rounds as they open");
     }
 
+    /**
+     * The rounds that count in a leaderboard's win ratio, as a JSON path predicate on their settled state; null when they
+     * all do. A game where the player picks the odds needs one, or the safest bet always leads.
+     */
+    default String comparableRounds() {
+        return null;
+    }
+
     /** How long a round waits for the player's next move. */
     default Duration timeout() {
         return Duration.ofMinutes(10);

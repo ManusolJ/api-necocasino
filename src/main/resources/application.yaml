@@ -66,6 +66,8 @@ app:
   daily-gift:
     chips: 1000
     below-chips: 1000
+  leaderboard:
+    min-rounds: 20
   rate-limit:
     logins-per-minute: 10
     exchanges-per-minute: 10

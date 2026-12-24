@@ -22,6 +22,10 @@ public class DiceRules implements GameRules {
     private static final int MAX_TARGET = 95;
     private static final int RETURN_PER_THOUSAND = 975;
 
+    /** The bets that win half the time or less. */
+    private static final String COMPARABLE_ROUNDS =
+        "($.direction == \"over\" && $.target >= 50) || ($.direction == \"under\" && $.target <= 50)";
+
     private static final String OVER = "over";
     private static final String UNDER = "under";
 
@@ -47,6 +51,11 @@ public class DiceRules implements GameRules {
     @Override
     public JsonNode view(JsonNode data) {
         return data;
+    }
+
+    @Override
+    public String comparableRounds() {
+        return COMPARABLE_ROUNDS;
     }
 
     @Override
