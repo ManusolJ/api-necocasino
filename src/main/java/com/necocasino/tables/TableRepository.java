@@ -63,7 +63,7 @@ public class TableRepository {
         """
             SELECT *
             FROM casino_tables
-            WHERE game = :game AND code = :code AND created_at > :since
+            WHERE game = :game AND code = :code AND (created_at > :since OR NOT started)
             ORDER BY id DESC
             LIMIT 1
             """;
@@ -142,7 +142,7 @@ public class TableRepository {
             .list();
     }
 
-    /** The last room with that code, if it isn't older than that. */
+    /** The last room with that code. Once it has started, it is found only until it is that old. */
     Optional<Table> findRoom(String game, String code, Instant now, Duration age) {
         return db
             .sql(FIND_ROOM)

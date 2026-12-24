@@ -33,6 +33,7 @@ class TableTest {
 
     private static final String LAST_STANDING = "last_standing";
     private static final String HORSE_RACE = "horse_race";
+    private static final String LASER_DUEL = "laser_duel";
     private static final int CHIPS = 5000;
     private static final ObjectNode NOTHING = JsonNodeFactory.instance.objectNode();
 
@@ -56,6 +57,7 @@ class TableTest {
         db.sql("UPDATE casino_tables SET started = TRUE").update();
         addGame(LAST_STANDING);
         addGame(HORSE_RACE);
+        addGame(LASER_DUEL);
         players = IntStream.range(0, 8).mapToObj(i -> addPlayer("P" + i)).toList();
     }
 
@@ -195,6 +197,30 @@ class TableTest {
         int left = IntStream.range(0, 8).map(this::chips).sum();
         // The pot is 7800 of the 8000, and splitting it can lose a few.
         assertThat(8 * CHIPS - left).isBetween(200, 207);
+    }
+
+    @Test
+    void duelsFromTheFirstSeatToThePot() {
+        CasinoRound first = open(0, LASER_DUEL, 1000).round();
+        assertThat(first.view().get("phase").asString()).isEqualTo("waiting");
+        CasinoRound second = open(1, LASER_DUEL, 1000).round();
+        assertThat(second.view().get("phase").asString()).isEqualTo("picking");
+
+        act(1, second, "pick", move("charge"));
+        RoundResponse hit = act(0, waitFor(0, first), "pick", move("shoot"));
+
+        assertThat(hit.round().prizeChips()).isEqualTo(1950);
+        assertThat(hit.chips()).isEqualTo(CHIPS + 950);
+        assertThat(waitFor(1, second).prizeChips()).isZero();
+        assertThat(chips(1)).isEqualTo(CHIPS - 1000);
+    }
+
+    @Test
+    void keepsARoomOpenHoweverLongItsHostWaits() {
+        CasinoRound host = openRoom(0, 1000);
+        db.sql("UPDATE casino_tables SET created_at = now() - interval '3 hours'").update();
+
+        assertThat(names(join(1, code(host)))).containsExactly("P0", "P1");
     }
 
     @Test
@@ -339,7 +365,15 @@ class TableTest {
     }
 
     private RoundResponse open(int player, int entryChips) {
-        return roundService.open(players.get(player), UUID.randomUUID(), LAST_STANDING, entryChips, NOTHING);
+        return open(player, LAST_STANDING, entryChips);
+    }
+
+    private RoundResponse open(int player, String game, int entryChips) {
+        return roundService.open(players.get(player), UUID.randomUUID(), game, entryChips, NOTHING);
+    }
+
+    private ObjectNode move(String move) {
+        return JsonNodeFactory.instance.objectNode().put("move", move).put("turn", 0);
     }
 
     private CasinoRound openRoom(int player, int entryChips) {

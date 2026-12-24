@@ -116,7 +116,8 @@ adds its name, texts, risk and limits in **Administrar juegos**, in the site's u
 
 If several players share it, its rules also return a `TableRules` in `tables()`. `TableService` seats the players,
 gives back what the ones who leave have paid and brings each table up to date, so the game only decides.
-`LastStandingRules` seats whoever plays for the same entry, and `HorseRaceRooms` has rooms with a code.
+`HorseRaceRooms` has rooms with a code. When everyone picks in secret and then the turn is played, extend
+`TurnTableRules`, which also has the clock and the pot: `LaserDuelRules` is the shortest example.
 
 **Don't write a migration for the game's row.** If the game was already added by hand, that migration fails
 and the API can't start.
