@@ -12,6 +12,9 @@ spring:
       maximum-pool-size: 5
       connection-timeout: 5000
       schema: casino
+      connection-init-sql: SET lock_timeout = '3s'
+      data-source-properties:
+        socketTimeout: 30
   flyway:
     schemas: casino
     default-schema: casino
@@ -46,7 +49,6 @@ spring:
             authorization-uri: https://discord.com/oauth2/authorize
             token-uri: ${app.discord.api-url}/oauth2/token
             user-info-uri: ${app.discord.api-url}/users/@me
-            user-name-attribute: id
 
 app:
   casino:
