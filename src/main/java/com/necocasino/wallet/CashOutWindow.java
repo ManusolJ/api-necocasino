@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
-/** The day a cash-out counts towards: midnight to midnight in the exchange's time zone. */
+/** The day a cash-out or a gift counts towards: midnight to midnight in the exchange's time zone. */
 record CashOutWindow(
     Instant startsAt,
     Instant resetsAt

@@ -17,7 +17,7 @@ import java.security.Principal;
 import java.time.Clock;
 import java.util.UUID;
 
-/** The player's balances and the exchange between points and chips. */
+/** The player's balances, the exchange between points and chips, and the daily gift. */
 @RestController
 @RequestMapping(path = "/api/wallet", produces = MediaType.APPLICATION_JSON_VALUE)
 public class WalletController {
@@ -28,16 +28,22 @@ public class WalletController {
     private final RateLimits rateLimits;
     private final WalletService walletService;
     private final ExchangeService exchangeService;
+    private final DailyGiftService dailyGiftService;
 
     public WalletController(
-        Clock clock, RateLimits rateLimits, WalletService walletService, ExchangeService exchangeService) {
+        Clock clock,
+        RateLimits rateLimits,
+        WalletService walletService,
+        ExchangeService exchangeService,
+        DailyGiftService dailyGiftService) {
         this.clock = clock;
         this.rateLimits = rateLimits;
         this.walletService = walletService;
         this.exchangeService = exchangeService;
+        this.dailyGiftService = dailyGiftService;
     }
 
-    /** The balances, the rates and today's cash-out window. */
+    /** The balances, the rates, today's cash-out window and today's gift. */
     @GetMapping
     public ResponseEntity<CasinoWallet> wallet(Principal principal) {
         return ResponseEntity.ok(walletService.getWallet(principal.getName(), clock.instant()));
@@ -63,5 +69,13 @@ public class WalletController {
         rateLimits.checkExchange(principal.getName());
 
         return ResponseEntity.ok(exchangeService.cashOut(principal.getName(), key, request.points()));
+    }
+
+    /** Gives today's free chips to a player who is running out of them. */
+    @PostMapping("/daily-gift")
+    public ResponseEntity<ExchangeResponse> dailyGift(Principal principal, @RequestHeader(IDEMPOTENCY_KEY) UUID key) {
+        rateLimits.checkExchange(principal.getName());
+
+        return ResponseEntity.ok(dailyGiftService.claim(principal.getName(), key));
     }
 }

@@ -16,16 +16,19 @@ public class WalletService {
     private final ChipRepository chipRepository;
     private final LedgerRepository ledgerRepository;
     private final ExchangeProperties exchangeProperties;
+    private final DailyGiftProperties dailyGiftProperties;
     private final BotMemberRepository botMemberRepository;
 
     public WalletService(
         ChipRepository chipRepository,
         LedgerRepository ledgerRepository,
         ExchangeProperties exchangeProperties,
+        DailyGiftProperties dailyGiftProperties,
         BotMemberRepository botMemberRepository) {
         this.chipRepository = chipRepository;
         this.ledgerRepository = ledgerRepository;
         this.exchangeProperties = exchangeProperties;
+        this.dailyGiftProperties = dailyGiftProperties;
         this.botMemberRepository = botMemberRepository;
     }
 
@@ -42,7 +45,8 @@ public class WalletService {
                 exchangeProperties.buyChipsPerPoint(),
                 exchangeProperties.cashOutChipsPerPoint(),
                 member.excluded(),
-                cashOut(userId, chips, now)));
+                cashOut(userId, chips, now)),
+            dailyGift(userId, chips, now));
     }
 
     /** Points the player can still cash out today. */
@@ -50,6 +54,20 @@ public class WalletService {
         int used = ledgerRepository.sumCashedOutPoints(userId, window.startsAt());
 
         return Math.max(0, exchangeProperties.cashOutLimitPoints() - used);
+    }
+
+    /** Today's gift, as it stands for a player with that many chips. */
+    CasinoWallet.DailyGift dailyGift(String userId, int chips, Instant now) {
+        CashOutWindow window = CashOutWindow.at(now, exchangeProperties.timeZone());
+        int belowChips = dailyGiftProperties.belowChips();
+        boolean claimed = ledgerRepository.hasDailyGift(userId, window.startsAt());
+
+        return new CasinoWallet.DailyGift(
+            dailyGiftProperties.chips(),
+            belowChips,
+            claimed,
+            !claimed && chips < belowChips,
+            window.resetsAt());
     }
 
     private CasinoWallet.CashOut cashOut(String userId, int chips, Instant now) {

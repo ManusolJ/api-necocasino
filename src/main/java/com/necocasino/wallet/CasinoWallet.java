@@ -2,11 +2,12 @@ package com.necocasino.wallet;
 
 import java.time.Instant;
 
-/** What the player holds, and what the exchange allows them right now. */
+/** What the player holds, and what the exchange and the daily gift allow them right now. */
 public record CasinoWallet(
     int chips,
     int points,
-    Exchange exchange
+    Exchange exchange,
+    DailyGift dailyGift
 ) {
 
     /** The rates; excluded means an admin shut the player out of the bot, which blocks both ways. */
@@ -24,6 +25,16 @@ public record CasinoWallet(
         int usedPoints,
         int remainingPoints,
         int maxPoints,
+        Instant resetsAt
+    ) {
+    }
+
+    /** Today's gift, for whoever holds fewer than belowChips; available means the player can claim it now. */
+    public record DailyGift(
+        int giftChips,
+        int belowChips,
+        boolean claimed,
+        boolean available,
         Instant resetsAt
     ) {
     }

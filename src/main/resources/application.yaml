@@ -63,6 +63,9 @@ app:
     cash-out-chips-per-point: 150
     cash-out-limit-points: 100
     time-zone: Europe/Madrid
+  daily-gift:
+    chips: 1000
+    below-chips: 1000
   rate-limit:
     logins-per-minute: 10
     exchanges-per-minute: 10

@@ -5,6 +5,7 @@ public enum LedgerKind {
 
     BUY("buy"),
     CASH_OUT("cash_out"),
+    DAILY_GIFT("daily_gift"),
     ROUND_CHARGE("round_charge"),
     ROUND_PRIZE("round_prize"),
     ROUND_REFUND("round_refund");

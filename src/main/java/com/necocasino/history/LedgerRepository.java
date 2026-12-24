@@ -25,11 +25,26 @@ public class LedgerRepository {
             VALUES (:userId, :roundId, :kind, :chipsDelta, :createdAt)
             """;
 
+    private static final String INSERT_DAILY_GIFT =
+        """
+            INSERT INTO casino_ledger (user_id, kind, chips_delta, created_at)
+            VALUES (:userId, 'daily_gift', :chipsDelta, :createdAt)
+            RETURNING id
+            """;
+
     private static final String SUM_CASHED_OUT =
         """
             SELECT COALESCE(SUM(points_delta), 0)
             FROM casino_ledger
             WHERE user_id = :userId AND kind = 'cash_out' AND created_at >= :since
+            """;
+
+    private static final String HAS_DAILY_GIFT =
+        """
+            SELECT EXISTS (
+                SELECT FROM casino_ledger
+                WHERE user_id = :userId AND kind = 'daily_gift' AND created_at >= :since
+            )
             """;
 
     private static final String FIND_PAGE =
@@ -78,6 +93,19 @@ public class LedgerRepository {
             .update();
     }
 
+    /** Records a daily gift and returns it as the site reads it. */
+    public CasinoLedgerEntry recordDailyGift(String userId, int chipsDelta, Instant createdAt) {
+        int id = db
+            .sql(INSERT_DAILY_GIFT)
+            .param("userId", userId)
+            .param("chipsDelta", chipsDelta)
+            .param("createdAt", createdAt.atOffset(ZoneOffset.UTC))
+            .query(Integer.class)
+            .single();
+
+        return new CasinoLedgerEntry(id, LedgerKind.DAILY_GIFT.code(), chipsDelta, 0, null, null, null, createdAt);
+    }
+
     /** Points the player has cashed out since then, whatever guild they went to. */
     public int sumCashedOutPoints(String userId, Instant since) {
         return db
@@ -85,6 +113,16 @@ public class LedgerRepository {
             .param("userId", userId)
             .param("since", since.atOffset(ZoneOffset.UTC))
             .query(Integer.class)
+            .single();
+    }
+
+    /** Whether the player has claimed a daily gift since then. */
+    public boolean hasDailyGift(String userId, Instant since) {
+        return db
+            .sql(HAS_DAILY_GIFT)
+            .param("userId", userId)
+            .param("since", since.atOffset(ZoneOffset.UTC))
+            .query(Boolean.class)
             .single();
     }
 
