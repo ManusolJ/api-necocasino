@@ -2,9 +2,12 @@ package com.necocasino.tables;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -21,9 +24,12 @@ import com.necocasino.rounds.RoundSweep;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
+import static org.awaitility.Awaitility.await;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -48,6 +54,9 @@ class TableTest {
 
     @Autowired
     private TableRepository tableRepository;
+
+    @Autowired
+    private TransactionTemplate transactions;
 
     private List<String> players;
 
@@ -105,6 +114,15 @@ class TableTest {
         assertThat(state(first)).as("it isn't a game played").isEqualTo("voided");
         assertThat(names(findOpen(1))).containsExactly("P1");
         assertThat(findOpen(1).view().get("secondsLeft").isNull()).isTrue();
+    }
+
+    @Test
+    void doesNotLetAnyoneLeaveWithTheirEntryOnceItHasStarted() {
+        CasinoRound first = open(0, LASER_DUEL, 1000).round();
+        open(1, LASER_DUEL, 1000);
+
+        assertRefused(ErrorCode.ACTION_NOT_ALLOWED, () -> act(0, first, "leave", NOTHING));
+        assertThat(chips(0)).isEqualTo(CHIPS - 1000);
     }
 
     @Test
@@ -221,6 +239,29 @@ class TableTest {
         db.sql("UPDATE casino_tables SET created_at = now() - interval '3 hours'").update();
 
         assertThat(names(join(1, code(host)))).containsExactly("P0", "P1");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1000, 0, 99})
+    void refusesARoomBelowTheEntryOfTheGame(int entryChips) {
+        assertRefused(ErrorCode.ENTRY_OUT_OF_RANGE, () -> openRoom(0, entryChips));
+    }
+
+    @Test
+    void givesTheBetBackToWhoeverMovesAfterLosingTheSeat() {
+        CasinoRound gone = act(0, openRoom(0, 1000), "bet", horse(1)).round();
+        letExpire(gone);
+        join(1, code(gone));
+
+        assertThat(act(0, gone, "bet", horse(2)).round().prizeChips()).isEqualTo(1000);
+        assertThat(chips(0)).isEqualTo(CHIPS);
+    }
+
+    @Test
+    void refusesToFinishARaceThatHasNotStarted() {
+        CasinoRound host = act(0, openRoom(0, 1000), "bet", horse(1)).round();
+
+        assertRefused(ErrorCode.ACTION_NOT_ALLOWED, () -> act(0, host, "finish", NOTHING));
     }
 
     @Test
@@ -347,6 +388,30 @@ class TableTest {
         assertThat(tables(over)).isZero();
         assertThat(tables(open)).isEqualTo(1);
         assertThat(waitFor(0, over).view().get("phase").asString()).isEqualTo("left");
+    }
+
+    @Test
+    void neverForgetsATableSomeoneIsSittingDownAt() {
+        act(0, open(0, 100).round(), "leave", NOTHING);
+        db.sql("UPDATE casino_tables SET created_at = now() - interval '2 days'").update();
+        CasinoRound seated;
+
+        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            seated = transactions.execute(status -> {
+                CasinoRound round = open(1, 100).round();
+                executor.submit(tableRepository::pruneOlderThanADay);
+                await().until(this::someoneWaitsForALock);
+
+                return round;
+            });
+        }
+
+        assertThat(tables(seated)).isEqualTo(1);
+        assertThat(act(1, seated, "leave", NOTHING).chips()).isEqualTo(CHIPS);
+    }
+
+    private boolean someoneWaitsForALock() {
+        return db.sql("SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted)").query(Boolean.class).single();
     }
 
     private void pickAnything(int player) {

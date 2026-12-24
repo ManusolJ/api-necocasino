@@ -16,6 +16,7 @@ import com.necocasino.BotDatabase;
 import com.necocasino.FakeDiscord;
 import com.necocasino.IntegrationTest;
 import com.necocasino.Race;
+import com.necocasino.idempotency.IdempotencyService;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -53,6 +54,9 @@ class ExchangeTest {
 
     @Autowired
     private ExchangeService exchangeService;
+
+    @Autowired
+    private IdempotencyService idempotencyService;
 
     @BeforeEach
     void setUp() {
@@ -114,6 +118,22 @@ class ExchangeTest {
     }
 
     @Test
+    void keepsAnAnswerForADay() throws Exception {
+        startWith(100, 0);
+        UUID key = UUID.randomUUID();
+        exchange(BUY, 10, key);
+
+        letKeysAge(Duration.ofHours(23));
+        idempotencyService.prune();
+        exchange(BUY, 10, key).andExpect(status().isOk());
+        assertThat(bot.points()).isEqualTo(90);
+
+        letKeysAge(Duration.ofHours(25));
+        idempotencyService.prune();
+        assertThat(keys()).isZero();
+    }
+
+    @Test
     void refusesAKeyReusedForAnotherRequest() throws Exception {
         startWith(100, 10_000);
         UUID key = UUID.randomUUID();
@@ -152,6 +172,30 @@ class ExchangeTest {
         mvc
             .perform(get("/api/wallet").with(user(userId)))
             .andExpect(jsonPath("$.exchange.excluded").value(true));
+    }
+
+    @Test
+    void keepsTheChipsOfAPlayerTheBotHasNeverSeen() throws Exception {
+        startWith(0, 1000);
+        bot.forgetEveryone();
+
+        mvc
+            .perform(get("/api/wallet").with(user(userId)))
+            .andExpect(jsonPath("$.points").value(0))
+            .andExpect(jsonPath("$.exchange.cashOut.maxPoints").value(0));
+        expectRefusal(exchange(CASH_OUT, 6), 409, "no_bot_account");
+        assertThat(chips()).isEqualTo(1000);
+        assertThat(ledgerRows()).isZero();
+    }
+
+    @Test
+    void givesUpOnPointsThatSomeoneElseHolds() throws Exception {
+        startWith(100, 0);
+
+        expectRefusal(bot.whileHoldingThePoints(() -> exchange(BUY, 10)), 503, "unavailable");
+
+        assertThat(bot.points()).isEqualTo(100);
+        assertThat(chips()).isZero();
     }
 
     @Test
@@ -274,6 +318,16 @@ class ExchangeTest {
                 """)
             .params(userId, guildId, points, at.atOffset(ZoneOffset.UTC))
             .update();
+    }
+
+    private void letKeysAge(Duration age) {
+        db.sql("UPDATE casino_idempotency_keys SET created_at = ?")
+            .param(Instant.now().minus(age).atOffset(ZoneOffset.UTC))
+            .update();
+    }
+
+    private int keys() {
+        return db.sql("SELECT count(*) FROM casino_idempotency_keys").query(Integer.class).single();
     }
 
     private int chips() {

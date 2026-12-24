@@ -12,8 +12,8 @@ import com.necocasino.games.GameStep;
 import java.util.Map;
 
 /**
- * A game with turns and something to hide, which the real ones don't have yet: `double` charges the stake again, `stand`
- * pays it twice, and leaving gives it back.
+ * A game with turns and something to hide where nothing is left to chance: `double` charges the stake again, `stand` pays
+ * it twice, and leaving gives it back.
  */
 public class TurnGame implements GameRules {
 

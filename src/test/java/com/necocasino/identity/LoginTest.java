@@ -26,6 +26,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -193,6 +194,14 @@ class LoginTest {
                 .header(JsonPath.read(csrf, "$.headerName"), JsonPath.<String>read(csrf, "$.token")))
             .andExpect(status().isNoContent());
         mvc.perform(get("/api/me").cookie(session)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refusesAWriteWithoutTheToken() throws Exception {
+        mvc
+            .perform(put("/api/games/coin_toss/like").cookie(logIn().getCookie(SESSION_COOKIE)))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error.code").value("csrf_invalid"));
     }
 
     private MockHttpServletResponse logIn() throws Exception {

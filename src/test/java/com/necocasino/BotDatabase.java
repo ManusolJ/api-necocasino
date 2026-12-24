@@ -5,14 +5,22 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.sql.Connection;
+import java.sql.Statement;
+import java.util.concurrent.Callable;
+
+import javax.sql.DataSource;
+
 /** The bot's side of the database, written as its owner: what the API's role isn't allowed to do. */
 public class BotDatabase {
 
     private final JdbcClient db;
+    private final DataSource dataSource;
 
     BotDatabase(PostgreSQLContainer postgres) {
-        db = JdbcClient.create(
-            new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
+        dataSource =
+            new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+        db = JdbcClient.create(dataSource);
     }
 
     /** Starts over with one member of the test guild. */
@@ -27,6 +35,21 @@ public class BotDatabase {
         }
 
         db.sql("UPDATE user_state SET points = ?").param(points).update();
+    }
+
+    /** Takes every member away, as if the bot had never seen them. */
+    public void forgetEveryone() {
+        db.sql("TRUNCATE user_data CASCADE").update();
+    }
+
+    /** Runs the call while a transaction of someone else holds every balance. */
+    public <T> T whileHoldingThePoints(Callable<T> call) throws Exception {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.execute("SELECT FROM user_state FOR UPDATE");
+
+            return call.call();
+        }
     }
 
     public void exclude() {

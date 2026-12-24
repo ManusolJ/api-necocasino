@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -254,8 +255,8 @@ class RoundTest {
         assertThat(actions(round)).isEmpty();
         assertThat(keys()).as("only the one that opened it").isEqualTo(1);
         assertThat(List.of(opened, first, second, body(openRound(MOON_ROCKET))))
-            .allSatisfy(answer -> assertThat(JsonPath.<Object>read(answer, "$.round.view.explosion")).isNull())
-            .noneMatch(answer -> answer.contains("777"));
+            .extracting(answer -> JsonPath.<Map<String, Object>>read(answer, "$.round.view"))
+            .allSatisfy(view -> assertThat(view).containsEntry("explosion", null).doesNotContainValue(777));
         expectRefusal(fly(round, "wait", 119), 422, "invalid_input");
 
         fly(round, "jump", 250)
