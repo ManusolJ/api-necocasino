@@ -58,6 +58,7 @@ class AdminGameTest {
         db.sql("DELETE FROM casino_ledger").update();
         db.sql("DELETE FROM casino_round_actions").update();
         db.sql("DELETE FROM casino_rounds").update();
+        db.sql("DELETE FROM casino_players").update();
         db.sql("DELETE FROM casino_games WHERE kind = ?").param(TurnGame.KIND).update();
         addPlayer(playerId);
     }
