@@ -106,7 +106,8 @@ as you like.
 
 The first fixes the format and the second runs every test. It needs Docker, but not the `.env`.
 
-**Every push to `main` goes live**: GitHub runs the same checks and, if they pass, updates the server. A
+**Every push to `main` goes live**: GitHub runs the same checks and, if they pass, updates the server. If the
+new version doesn't start there, the previous one comes back and the deploy fails. A
 migration that has been published can't be edited any more: write a new one.
 
 ## Adding a game
