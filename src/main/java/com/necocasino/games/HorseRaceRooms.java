@@ -15,12 +15,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * The horse race between friends, in a room with a code. Coming in is free: each one pays when they bet, all of them the
- * same, and whoever backed the winner splits it. The first one there is the host, who says when it starts.
+ * same, and whoever backed the winner splits it. Each bet is as likely to win, so sharing a horse is as good as being
+ * alone on one. The first one there is the host, who says when it starts.
  */
 @Component
 class HorseRaceRooms implements TableRules {
@@ -153,9 +152,9 @@ class HorseRaceRooms implements TableRules {
     /** Whoever hasn't bet loses the seat, or one of them could stop the others from ever starting. */
     private Table start(Table table, int seat, ObjectNode input) {
         List<Seat> runners = table.seats().stream().filter(this::hasBet).toList();
-        Set<Integer> backed = runners.stream().map(runner -> horseOf(runner).asInt()).collect(Collectors.toSet());
+        List<Integer> bets = runners.stream().map(runner -> horseOf(runner).asInt()).toList();
 
-        if (seat != 0 || backed.size() < MIN_BACKED) {
+        if (seat != 0 || bets.stream().distinct().count() < MIN_BACKED) {
             throw new ApiException(ErrorCode.ACTION_NOT_ALLOWED);
         }
 
@@ -164,7 +163,7 @@ class HorseRaceRooms implements TableRules {
         }
 
         ObjectNode data = table.data().deepCopy();
-        tracks.run(mapOf(table), backed, data);
+        tracks.run(mapOf(table), bets, data);
 
         return table.withSeats(runners).start(data, null);
     }

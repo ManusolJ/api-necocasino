@@ -11,9 +11,8 @@ import com.necocasino.error.ErrorCode;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -83,7 +82,7 @@ public class HorseRaceRules implements GameRules {
             throw new ApiException(ErrorCode.INVALID_INPUT);
         }
 
-        Set<Integer> all = IntStream.range(0, tracks.horses(mapId)).boxed().collect(Collectors.toSet());
+        List<Integer> all = IntStream.range(0, tracks.horses(mapId)).boxed().toList();
         ObjectNode data = JsonNodeFactory.instance.objectNode().put("map", mapId).put("horse", horse);
         tracks.run(mapId, all, data);
 

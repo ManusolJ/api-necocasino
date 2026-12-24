@@ -19,6 +19,7 @@ import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 /** The bets between friends. How they get into a room is in TableTest. */
 class HorseRaceRoomsTest {
@@ -45,6 +46,19 @@ class HorseRaceRoomsTest {
         }
 
         assertThat(bothWon && oneWon).isTrue();
+    }
+
+    /** Whoever is alone on a horse takes the whole pot, so she has to win less often than one that two players share. */
+    @Test
+    void givesEveryBetTheSameChance() {
+        int races = 6000;
+        int alone = 0;
+
+        for (int race = 0; race < races; race++) {
+            alone += HorseRaceTracks.winner(race(0, 1, 1).data()) == 0 ? 1 : 0;
+        }
+
+        assertThat((double) alone / races).isCloseTo(1.0 / 3, within(0.02));
     }
 
     @Test

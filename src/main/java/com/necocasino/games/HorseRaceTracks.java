@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
@@ -71,19 +70,22 @@ class HorseRaceTracks {
     }
 
     /**
-     * Runs a race that one of those horses wins, and adds it to the data. Some starts win more than others: drawing which
-     * horse has each one, after the bets, is what makes every horse as good.
+     * Runs a race that the horse of one of those bets wins, and adds it to the data. Every bet is as good: the more there
+     * are on a horse, the more she wins. Some starts win more than others, so the winner is drawn apart, and changes places
+     * with the one who got to the goal.
      */
-    void run(String mapId, Set<Integer> backed, ObjectNode data) {
+    void run(String mapId, List<Integer> bets, ObjectNode data) {
         List<Integer> horses = new ArrayList<>(IntStream.range(0, horses(mapId)).boxed().toList());
         Collections.shuffle(horses, random);
 
+        HorseRace race =
+            new HorseRaceSimulator(maps.get(mapId), random).run(start -> bets.contains(horses.get(start)));
+        int winner = bets.get(random.nextInt(bets.size()));
+        Collections.swap(horses, race.winner(), horses.indexOf(winner));
+
         ArrayNode drawn = data.putArray("horses");
         horses.forEach(drawn::add);
-        data.set(
-            "race",
-            toJson(
-                new HorseRaceSimulator(maps.get(mapId), random).run(start -> backed.contains(horses.get(start)))));
+        data.set("race", toJson(race));
     }
 
     static int winner(JsonNode data) {
