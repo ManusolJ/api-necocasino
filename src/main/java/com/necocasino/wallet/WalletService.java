@@ -45,7 +45,7 @@ public class WalletService {
                 exchangeProperties.buyChipsPerPoint(),
                 exchangeProperties.cashOutChipsPerPoint(),
                 member.excluded(),
-                cashOut(userId, chips, now)),
+                cashOut(userId, chips, member.known(), now)),
             dailyGift(userId, chips, now));
     }
 
@@ -70,16 +70,17 @@ public class WalletService {
             window.resetsAt());
     }
 
-    private CasinoWallet.CashOut cashOut(String userId, int chips, Instant now) {
+    private CasinoWallet.CashOut cashOut(String userId, int chips, boolean known, Instant now) {
         CashOutWindow window = CashOutWindow.at(now, exchangeProperties.timeZone());
         int limit = exchangeProperties.cashOutLimitPoints();
         int remaining = remainingPoints(userId, window);
+        int affordable = known ? chips / exchangeProperties.cashOutChipsPerPoint() : 0;
 
         return new CasinoWallet.CashOut(
             limit,
             limit - remaining,
             remaining,
-            Math.min(chips / exchangeProperties.cashOutChipsPerPoint(), remaining),
+            Math.min(affordable, remaining),
             window.resetsAt());
     }
 }

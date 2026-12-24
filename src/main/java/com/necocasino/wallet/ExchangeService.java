@@ -86,7 +86,7 @@ public class ExchangeService {
             }
 
             if (!botMemberRepository.creditPoints(userId, points)) {
-                throw new IllegalStateException("The bot has no row for a player who holds chips: " + userId);
+                throw new ApiException(ErrorCode.NO_BOT_ACCOUNT);
             }
 
             return record(userId, LedgerKind.CASH_OUT, -chips, points, now);

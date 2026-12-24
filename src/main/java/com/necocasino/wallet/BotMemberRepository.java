@@ -13,11 +13,11 @@ import com.necocasino.config.CasinoProperties;
 @Repository
 public class BotMemberRepository {
 
-    private static final BotMember UNKNOWN = new BotMember(0, false);
+    private static final BotMember UNKNOWN = new BotMember(0, false, false);
 
     private static final String FIND =
         """
-            SELECT s.points, d.excluded_at IS NOT NULL AS excluded
+            SELECT s.points, d.excluded_at IS NOT NULL AS excluded, TRUE AS known
             FROM public.user_data d
             JOIN public.user_state s USING (guild_id, user_id)
             WHERE guild_id = :guildId AND user_id = :userId
