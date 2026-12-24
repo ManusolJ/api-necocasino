@@ -35,7 +35,10 @@ class HorseRaceRulesTest {
     void saysWhatEachMapPays() {
         assertThat(rules(1).describe().get("maps"))
             .asInstanceOf(InstanceOfAssertFactories.LIST)
-            .contains(Map.of("id", "zigzag", "horses", 6, "payoutMultiplier", new BigDecimal("5.85")));
+            .contains(
+                Map.of("id", "zigzag", "horses", 6, "payoutMultiplier", new BigDecimal("5.85")),
+                Map.of("id", "pinball", "horses", 5, "payoutMultiplier", new BigDecimal("4.87")),
+                Map.of("id", "windmill", "horses", 4, "payoutMultiplier", new BigDecimal("3.90")));
     }
 
     /** The same seed runs the same race, whoever the player bets on. */

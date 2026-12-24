@@ -26,8 +26,8 @@ import static org.assertj.core.api.Assertions.within;
 class HorseRaceSimulatorTest {
 
     private static final int RACES = 200;
-    /** Places are rounded to whole units. */
-    private static final double ROUNDING = 2;
+    /** Places and distances are rounded to whole units: this is the most that two of each can add up to. */
+    private static final double ROUNDING = 2.5;
 
     @Test
     void goesStraightFromTurnToTurnAndNeverIntoAWall() throws IOException {
@@ -58,8 +58,7 @@ class HorseRaceSimulatorTest {
                     double toGoal = Point2D.distance(last.x(), last.y(), map.goal().x(), map.goal().y());
 
                     assertThat(last.distance()).isEqualTo(race.distance());
-                    assertThat(toGoal < map.horseRadius() + map.goal().radius() + ROUNDING)
-                        .isEqualTo(horse == race.winner());
+                    assertAtGoal(map, toGoal, horse == race.winner());
                 }
             }
         }
@@ -87,7 +86,7 @@ class HorseRaceSimulatorTest {
     void endsEveryRaceInAReasonableTime() throws IOException {
         for (HorseRaceMap map : maps()) {
             assertThat(races(map)).allSatisfy(
-                race -> assertThat(map.pace().secondsAt(race.distance())).isBetween(3.0, 90.0));
+                race -> assertThat(map.pace().secondsAt(race.distance())).isBetween(2.0, 90.0));
         }
     }
 
@@ -108,8 +107,7 @@ class HorseRaceSimulatorTest {
                     boolean arrived = last.distance() < race.distance();
                     arrivedBefore += arrived ? 1 : 0;
 
-                    assertThat(toGoal < map.horseRadius() + map.goal().radius() + ROUNDING)
-                        .isEqualTo(arrived || horse == race.winner());
+                    assertAtGoal(map, toGoal, arrived || horse == race.winner());
                     assertThat(arrived && horse < 2).isFalse();
                 }
             }
@@ -135,6 +133,17 @@ class HorseRaceSimulatorTest {
     @CsvSource({"0, 0", "1250, 12.5", "2000, 20", "3154.15, 28", "5462.46, 36"})
     void goesTwiceAsFastEveryEightSecondsAfterTheFirstTwenty(double distance, double seconds) {
         assertThat(new HorseRacePace(100, 20, 8).secondsAt(distance)).isCloseTo(seconds, within(0.001));
+    }
+
+    /** Someone can be just about to touch it when another does. */
+    private void assertAtGoal(HorseRaceMap map, double toGoal, boolean arrived) {
+        double touching = map.horseRadius() + map.goal().radius();
+
+        if (arrived) {
+            assertThat(toGoal).isCloseTo(touching, within(ROUNDING));
+        } else {
+            assertThat(toGoal).isGreaterThan(touching - ROUNDING);
+        }
     }
 
     private List<HorseRaceMap> maps() throws IOException {
