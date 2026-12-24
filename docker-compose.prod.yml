@@ -6,6 +6,7 @@ x-logging: &default-logging
 
 services:
   app:
+    image: api-casino-app
     build:
       context: .
       dockerfile: Dockerfile
