@@ -18,8 +18,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Turns a Discord login into a player. Membership is checked here, before Spring Security authenticates the session, so
- * a user outside the guild never holds one. The principal keeps only the Discord id.
+ * Turns a Discord login into a player. Membership and blocks are checked here, before Spring Security authenticates the
+ * session, so a user outside the guild or a blocked one never holds one. The principal keeps only the Discord id.
  */
 @Service
 public class DiscordUserService implements OAuth2UserService<OAuth2UserRequest, OAuth2User> {
@@ -43,6 +43,11 @@ public class DiscordUserService implements OAuth2UserService<OAuth2UserRequest, 
 
         try {
             userId = getUserId(request);
+
+            if (playerRepository.isBlocked(userId)) {
+                throw loginFailure(LoginError.BLOCKED);
+            }
+
             playerRepository.saveProfile(Player.from(getMember(userId)));
         } catch (RestClientException ex) {
             throw new OAuth2AuthenticationException(new OAuth2Error(LoginError.DISCORD_UNAVAILABLE.code()), ex);

@@ -27,6 +27,14 @@ public class PlayerRepository {
             WHERE user_id = :userId
             """;
 
+    private static final String IS_BLOCKED =
+        """
+            SELECT EXISTS (
+                SELECT FROM casino_players
+                WHERE user_id = :userId AND blocked_at IS NOT NULL
+            )
+            """;
+
     private final JdbcClient db;
 
     public PlayerRepository(JdbcClient db) {
@@ -39,6 +47,11 @@ public class PlayerRepository {
             .param("displayName", player.displayName())
             .param("avatarUrl", player.avatarUrl())
             .update();
+    }
+
+    /** Whether an admin keeps them out; false for someone new. */
+    boolean isBlocked(String userId) {
+        return db.sql(IS_BLOCKED).param("userId", userId).query(Boolean.class).single();
     }
 
     public Optional<Player> findProfile(String userId) {

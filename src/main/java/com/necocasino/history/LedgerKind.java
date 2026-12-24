@@ -1,11 +1,12 @@
 package com.necocasino.history;
 
-/** Why a player's chips moved. */
+/** Why a player's chips or points moved. */
 public enum LedgerKind {
 
     BUY("buy"),
     CASH_OUT("cash_out"),
     DAILY_GIFT("daily_gift"),
+    ADJUSTMENT("adjustment"),
     ROUND_CHARGE("round_charge"),
     ROUND_PRIZE("round_prize"),
     ROUND_REFUND("round_refund");

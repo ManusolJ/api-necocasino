@@ -16,10 +16,10 @@ import java.security.Principal;
 @RequestMapping("/api/history")
 public class HistoryController {
 
-    private final LedgerRepository ledgerRepository;
+    private final HistoryService historyService;
 
-    public HistoryController(LedgerRepository ledgerRepository) {
-        this.ledgerRepository = ledgerRepository;
+    public HistoryController(HistoryService historyService) {
+        this.historyService = historyService;
     }
 
     /** One page, newest first; `before` is the previous page's `nextBefore`. */
@@ -29,10 +29,6 @@ public class HistoryController {
         @RequestParam(defaultValue = "" + Integer.MAX_VALUE) @Min(1) int before,
         @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
         @RequestParam(required = false) String group) {
-        HistoryGroup historyGroup = HistoryGroup.of(group);
-
-        return ResponseEntity.ok(HistoryPage.of(
-            ledgerRepository.findPage(principal.getName(), before, historyGroup, limit + 1),
-            limit));
+        return ResponseEntity.ok(historyService.getPage(principal.getName(), before, limit, group));
     }
 }

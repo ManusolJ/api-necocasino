@@ -93,6 +93,16 @@ class StatsTest {
             .containsExactly(new Standing(RIVAL_ID, "Rival", "avatar", 1, 0, 100));
     }
 
+    @Test
+    void leavesBlockedPlayersOut() {
+        settle(RIVAL_ID, "coin_toss", 100, 195);
+        db.sql("UPDATE casino_players SET blocked_at = now() WHERE user_id = ?").param(RIVAL_ID).update();
+
+        assertThat(statsRepository.findStandings(null, NOW)).isEmpty();
+
+        db.sql("UPDATE casino_players SET blocked_at = NULL WHERE user_id = ?").param(RIVAL_ID).update();
+    }
+
     @ParameterizedTest
     @CsvSource({
             "over, 50, 1",

@@ -4,6 +4,7 @@ package com.necocasino.identity;
 enum LoginError {
 
     NOT_MEMBER("not_member"),
+    BLOCKED("blocked"),
     STATE_MISMATCH("state_mismatch"),
     RATE_LIMITED("rate_limited"),
     DISCORD_UNAVAILABLE("discord_unavailable");

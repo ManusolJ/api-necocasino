@@ -1,8 +1,10 @@
 package com.necocasino.identity;
 
+import org.springframework.http.MediaType;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -24,6 +26,9 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -39,6 +44,7 @@ class LoginTest {
 
     private static final String SITE = "http://localhost:4200";
     private static final String SESSION_COOKIE = "SESSION";
+    private static final String BLOCK = "/api/admin/players/" + FakeDiscord.USER_ID + "/block";
 
     private final String visitorIp = UUID.randomUUID().toString();
 
@@ -102,6 +108,22 @@ class LoginTest {
             .sql("SELECT count(*) FROM spring_session WHERE principal_name IS NOT NULL")
             .query(Integer.class)
             .single()).isZero();
+    }
+
+    @Test
+    void logsABlockedPlayerOutEverywhereAndKeepsThemOut() throws Exception {
+        Cookie phone = logIn().getCookie(SESSION_COOKIE);
+        Cookie laptop = logIn().getCookie(SESSION_COOKIE);
+
+        block(put(BLOCK));
+
+        mvc.perform(get("/api/me").cookie(phone)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").cookie(laptop)).andExpect(status().isUnauthorized());
+        assertThat(logIn().getRedirectedUrl()).isEqualTo(SITE + "/auth?error=blocked");
+
+        block(delete(BLOCK));
+
+        assertThat(logIn().getRedirectedUrl()).isEqualTo(SITE + "/");
     }
 
     @Test
@@ -202,6 +224,16 @@ class LoginTest {
             .perform(put("/api/games/coin_toss/like").cookie(logIn().getCookie(SESSION_COOKIE)))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.error.code").value("csrf_invalid"));
+    }
+
+    private void block(MockHttpServletRequestBuilder request) throws Exception {
+        mvc
+            .perform(request
+                .with(user(IntegrationTest.ADMIN_ID))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\": \"Trampas\"}"))
+            .andExpect(status().isOk());
     }
 
     private MockHttpServletResponse logIn() throws Exception {

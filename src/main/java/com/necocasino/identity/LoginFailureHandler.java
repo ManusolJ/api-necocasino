@@ -57,6 +57,7 @@ public class LoginFailureHandler implements AuthenticationFailureHandler {
     private LoginError toLoginError(String errorCode) {
         return switch (errorCode) {
             case "not_member" -> LoginError.NOT_MEMBER;
+            case "blocked" -> LoginError.BLOCKED;
             case "authorization_request_not_found", "invalid_state_parameter", OAuth2ErrorCodes.INVALID_REQUEST ->
                 LoginError.STATE_MISMATCH;
             default -> LoginError.DISCORD_UNAVAILABLE;

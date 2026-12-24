@@ -2,11 +2,10 @@ package com.necocasino.games;
 
 import com.necocasino.error.ApiException;
 import com.necocasino.error.ErrorCode;
+import com.necocasino.text.Texts;
 
-import java.text.Normalizer;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Predicate;
 
 /**
@@ -23,7 +22,7 @@ record GameQuery(
     Integer limit
 ) {
 
-    private static final Comparator<CasinoGameSummary> BY_NAME = Comparator.comparing(game -> fold(game.name()));
+    private static final Comparator<CasinoGameSummary> BY_NAME = Comparator.comparing(game -> Texts.fold(game.name()));
 
     List<CasinoGameSummary> apply(List<CasinoGameSummary> games) {
         return games
@@ -36,9 +35,9 @@ record GameQuery(
     }
 
     private Predicate<CasinoGameSummary> byName() {
-        String text = q == null ? "" : fold(q.strip());
+        String text = q == null ? "" : Texts.fold(q.strip());
 
-        return game -> fold(game.name()).contains(text);
+        return game -> Texts.fold(game.name()).contains(text);
     }
 
     private Predicate<CasinoGameSummary> byMode() {
@@ -84,10 +83,5 @@ record GameQuery(
             case "1" -> filter;
             default -> throw new ApiException(ErrorCode.INVALID_QUERY);
         };
-    }
-
-    /** The text without case or accents. */
-    private static String fold(String text) {
-        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
 }

@@ -65,7 +65,7 @@ public class LedgerRepository {
         this.db = db;
     }
 
-    /** Records a buy or a cash-out and returns it as the site reads it. */
+    /** Records a buy, a cash-out or an admin's adjustment, and returns it as the site reads it. */
     public CasinoLedgerEntry recordExchange(
         String userId, String guildId, LedgerKind kind, int chipsDelta, int pointsDelta, Instant createdAt) {
         int id = db

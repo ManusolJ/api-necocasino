@@ -55,6 +55,7 @@ public class StatsRepository {
                 GROUP BY r.user_id
             ) s
             JOIN casino_players p ON p.user_id = s.user_id
+            WHERE p.blocked_at IS NULL
             """;
 
     private final JdbcClient db;
@@ -81,7 +82,7 @@ public class StatsRepository {
 
     /**
      * What everyone has done since then in that game, or in every game shown when it is null. Only the rounds a game calls
-     * comparable count as won or lost; the chips of all of them count.
+     * comparable count as won or lost; the chips of all of them count. Blocked players are left out.
      */
     List<Standing> findStandings(String game, Instant since) {
         return db

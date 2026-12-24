@@ -34,7 +34,7 @@ public class WalletService {
 
     /** Read from one snapshot, so an exchange that lands meanwhile is either all in or all out. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    CasinoWallet getWallet(String userId, Instant now) {
+    public CasinoWallet getWallet(String userId, Instant now) {
         int chips = chipRepository.find(userId);
         BotMember member = botMemberRepository.find(userId);
 

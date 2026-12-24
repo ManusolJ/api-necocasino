@@ -8,11 +8,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import com.necocasino.text.Texts;
+
 /** What an admin decides about a game. The rest, its odds and how it plays, is in its rules. */
 public record SaveGameRequest(
-    @NotNull @Size(max = 40) @Pattern(regexp = SaveGameRequest.TEXT) String name,
-    @NotNull @Size(max = 120) @Pattern(regexp = SaveGameRequest.TEXT) String shortDescription,
-    @NotNull @Size(max = 1000) @Pattern(regexp = SaveGameRequest.TEXT) String description,
+    @NotNull @Size(max = 40) @Pattern(regexp = Texts.READABLE) String name,
+    @NotNull @Size(max = 120) @Pattern(regexp = Texts.READABLE) String shortDescription,
+    @NotNull @Size(max = 1000) @Pattern(regexp = Texts.READABLE) String description,
     @NotNull @Pattern(regexp = "chance|skill") String type,
     @NotNull @Pattern(regexp = "low|medium|high|variable") String risk,
     @NotNull @Valid Players players,
@@ -21,9 +23,6 @@ public record SaveGameRequest(
     @NotNull Boolean featured,
     @NotNull Boolean hidden
 ) {
-
-    /** Something to read, by Unicode's idea of a blank, and no NUL, which Postgres can't store. */
-    private static final String TEXT = "(?U)[^\\x00]*[^\\x00\\s][^\\x00]*";
 
     @AssertTrue
     boolean isEntryRangeInOrder() {
