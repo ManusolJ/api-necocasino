@@ -40,6 +40,7 @@ import com.necocasino.error.ErrorWriter;
 import com.necocasino.identity.DiscordUserService;
 import com.necocasino.identity.LoginFailureHandler;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -49,6 +50,9 @@ import java.util.List;
  */
 @Configuration
 public class SecurityConfig {
+
+    /** Browsers forget a preflight after five seconds unless told otherwise, and games ask all the time. */
+    private static final Duration PREFLIGHT_MAX_AGE = Duration.ofHours(1);
 
     private final ErrorWriter errorWriter;
     private final CasinoProperties casinoProperties;
@@ -100,6 +104,7 @@ public class SecurityConfig {
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "QUERY"));
         configuration.setAllowedHeaders(List.of("Content-Type", "Idempotency-Key", "X-CSRF-TOKEN"));
         configuration.setAllowCredentials(true);
+        configuration.setMaxAge(PREFLIGHT_MAX_AGE);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
