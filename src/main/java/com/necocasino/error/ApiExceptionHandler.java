@@ -16,6 +16,8 @@ import org.springframework.transaction.TransactionException;
 
 import org.springframework.dao.DataAccessResourceFailureException;
 
+import org.springframework.jdbc.UncategorizedSQLException;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +28,9 @@ import jakarta.servlet.http.HttpServletRequest;
 public class ApiExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    /** Postgres's lock_not_available. */
+    private static final String LOCK_TIMEOUT = "55P03";
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorDto> refused(ApiException ex) {
@@ -38,6 +43,16 @@ public class ApiExceptionHandler {
         log.error("A service the API depends on failed", ex);
 
         return toResponse(ErrorCode.UNAVAILABLE);
+    }
+
+    /** Someone else held a row for longer than `lock_timeout`, which Spring has no exception for. */
+    @ExceptionHandler(UncategorizedSQLException.class)
+    public ResponseEntity<ErrorDto> locked(UncategorizedSQLException ex) {
+        if (!LOCK_TIMEOUT.equals(ex.getSQLException().getSQLState())) {
+            throw ex;
+        }
+
+        return unavailable(ex);
     }
 
     /** A malformed read is a bad query; a malformed write is a bad body, its headers included. */

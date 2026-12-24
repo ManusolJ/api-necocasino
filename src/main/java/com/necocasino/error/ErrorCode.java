@@ -18,6 +18,7 @@ public enum ErrorCode {
     INSUFFICIENT_POINTS("insufficient_points", HttpStatus.CONFLICT),
     INSUFFICIENT_CHIPS("insufficient_chips", HttpStatus.CONFLICT),
     CASH_OUT_LIMIT_REACHED("cash_out_limit_reached", HttpStatus.CONFLICT),
+    NO_BOT_ACCOUNT("no_bot_account", HttpStatus.CONFLICT),
     TOO_MANY_CHIPS("too_many_chips", HttpStatus.CONFLICT),
     DAILY_GIFT_CLAIMED("daily_gift_claimed", HttpStatus.CONFLICT),
     IDEMPOTENCY_KEY_REUSED("idempotency_key_reused", HttpStatus.CONFLICT),
