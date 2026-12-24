@@ -75,10 +75,15 @@ public class TableRepository {
             WHERE table_id = :id AND state = 'open' AND expires_at <= :now
             """;
 
+    /**
+     * The seats are there for whoever sits down meanwhile: Postgres checks the table again once they let go of it, but
+     * doesn't look for their round.
+     */
     private static final String DELETE_OLD =
         """
             DELETE FROM casino_tables t
             WHERE created_at < now() - interval '24 hours'
+                AND (started OR seats = '[]')
                 AND NOT EXISTS (SELECT FROM casino_rounds r WHERE r.table_id = t.id AND r.state = 'open')
             """;
 
