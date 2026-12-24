@@ -44,14 +44,7 @@ class StatsTest {
     @BeforeEach
     void setUp() {
         db.sql("TRUNCATE casino_rounds, casino_round_actions, casino_ledger").update();
-        db.sql(
-            """
-                INSERT INTO casino_games
-                VALUES (?, 'Oculto', '', '', 'chance', 'medium', 1, 1, 100, 50000, false, now(), true)
-                ON CONFLICT DO NOTHING
-                """)
-            .param(HIDDEN_GAME)
-            .update();
+        addGame(HIDDEN_GAME, true);
         addPlayer(FakeDiscord.USER_ID, "Manu");
         addPlayer(RIVAL_ID, "Rival");
     }
@@ -115,6 +108,16 @@ class StatsTest {
             .containsExactly(new Standing(RIVAL_ID, "Rival", "avatar", counted, counted, 200));
     }
 
+    @ParameterizedTest
+    @CsvSource({"'0, 1, 2, 3, 4, 5', 1", "'0, 1, 2, 3', 0"})
+    void leavesTheRacesWithFewerHorsesOutOfTheRatioButNotOutOfTheChips(String horses, int counted) {
+        addGame("horse_race", false);
+        play(RIVAL_ID, "horse_race", "settled", "{\"horses\": [" + horses + "]}", 100, 390, NOW);
+
+        assertThat(statsRepository.findStandings("horse_race", NOW))
+            .containsExactly(new Standing(RIVAL_ID, "Rival", "avatar", counted, 0, 100));
+    }
+
     @Test
     void marksEachPlayerOnThisWeeksLeaderboard() throws Exception {
         settle(FakeDiscord.USER_ID, "coin_toss", 300, 0);
@@ -156,6 +159,17 @@ class StatsTest {
                 ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, avatar_url = EXCLUDED.avatar_url
                 """)
             .params(userId, displayName)
+            .update();
+    }
+
+    private void addGame(String kind, boolean hidden) {
+        db.sql(
+            """
+                INSERT INTO casino_games
+                VALUES (?, 'Un juego', '', '', 'chance', 'medium', 1, 1, 100, 50000, false, now(), ?)
+                ON CONFLICT DO NOTHING
+                """)
+            .params(kind, hidden)
             .update();
     }
 

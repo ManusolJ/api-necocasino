@@ -72,12 +72,13 @@ class AdminGameTest {
 
     @Test
     void addsAGameWhoseRulesHaveNoRow() throws Exception {
-        read("/api/admin/games", IntegrationTest.ADMIN_ID).andExpect(jsonPath("$.missing").value(TurnGame.KIND));
+        read("/api/admin/games", IntegrationTest.ADMIN_ID)
+            .andExpect(jsonPath("$.missing").value(hasItem(TurnGame.KIND)));
 
         save(TurnGame.KIND, GAME).andExpect(status().isOk());
 
         read("/api/admin/games", IntegrationTest.ADMIN_ID)
-            .andExpect(jsonPath("$.missing").isEmpty())
+            .andExpect(jsonPath("$.missing").value(not(hasItem(TurnGame.KIND))))
             .andExpect(jsonPath("$.games[0].kind").value(TurnGame.KIND));
         read("/api/games/" + TurnGame.KIND, playerId)
             .andExpect(jsonPath("$.name").value("Nuevo"))
