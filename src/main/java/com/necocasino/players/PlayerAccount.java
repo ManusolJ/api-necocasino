@@ -9,6 +9,7 @@ record PlayerAccount(
     String avatarUrl,
     boolean blocked,
     Instant createdAt,
-    Instant lastLoginAt
+    Instant lastLoginAt,
+    Instant lastSeenAt
 ) {
 }

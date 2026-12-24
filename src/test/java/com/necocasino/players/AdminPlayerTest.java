@@ -57,7 +57,7 @@ class AdminPlayerTest {
     void setUp() {
         db.sql("TRUNCATE casino_players, casino_ledger, casino_idempotency_keys, casino_admin_actions").update();
         addPlayer(userId, "Ángel", 1000, 1);
-        addPlayer(IntegrationTest.ADMIN_ID, "Neco", 50, 2);
+        addPlayer(IntegrationTest.ADMIN_ID, "Neco", 50, 31);
         bot.resetTo(userId, 100);
     }
 
@@ -65,7 +65,7 @@ class AdminPlayerTest {
     @CsvSource(delimiter = '|', value = {
             "'' | Ángel, Neco, Zoe",
             "?sort=chips | Zoe, Ángel, Neco",
-            "?sort=recent | Zoe, Neco, Ángel",
+            "?sort=recent | Neco, Zoe, Ángel",
             "?q=ANGEL | Ángel",
             "?q=e&sort=name | Ángel, Neco, Zoe",
             "?q=" + IntegrationTest.ADMIN_ID + " | Neco",
@@ -107,6 +107,8 @@ class AdminPlayerTest {
             .andExpect(jsonPath("$.id").value(userId))
             .andExpect(jsonPath("$.admin").value(false))
             .andExpect(jsonPath("$.blocked").value(false))
+            .andExpect(jsonPath("$.lastLoginAt").value("1970-01-01T00:00:00Z"))
+            .andExpect(jsonPath("$.lastSeenAt").value("2026-12-01T00:00:00Z"))
             .andExpect(jsonPath("$.wallet.chips").value(1000))
             .andExpect(jsonPath("$.wallet.points").value(100))
             .andExpect(jsonPath("$.openRounds[0].id").value(round))
@@ -261,13 +263,13 @@ class AdminPlayerTest {
         }
     }
 
-    private void addPlayer(String id, String name, int chips, int loggedInOnDay) {
+    private void addPlayer(String id, String name, int chips, int seenOnDay) {
         db.sql(
             """
-                INSERT INTO casino_players (user_id, display_name, avatar_url, chips, created_at, profile_updated_at)
-                VALUES (?, ?, '', ?, now(), make_timestamptz(2026, 12, ?, 0, 0, 0))
+                INSERT INTO casino_players (user_id, display_name, avatar_url, chips, created_at, profile_updated_at, last_seen_at)
+                VALUES (?, ?, '', ?, 'epoch', 'epoch', make_timestamptz(2026, 12, ?, 0, 0, 0, 'UTC'))
                 """)
-            .params(id, name, chips, loggedInOnDay)
+            .params(id, name, chips, seenOnDay)
             .update();
     }
 

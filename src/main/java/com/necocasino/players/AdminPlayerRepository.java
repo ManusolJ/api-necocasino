@@ -16,14 +16,14 @@ public class AdminPlayerRepository {
     private static final String FIND_ALL =
         """
             SELECT user_id AS id, display_name, avatar_url, chips, blocked_at IS NOT NULL AS blocked,
-                   profile_updated_at AS last_login_at
+                   profile_updated_at AS last_login_at, last_seen_at
             FROM casino_players
             """;
 
     private static final String FIND =
         """
             SELECT user_id AS id, display_name, avatar_url, blocked_at IS NOT NULL AS blocked, created_at,
-                   profile_updated_at AS last_login_at
+                   profile_updated_at AS last_login_at, last_seen_at
             FROM casino_players
             WHERE user_id = :userId
             """;

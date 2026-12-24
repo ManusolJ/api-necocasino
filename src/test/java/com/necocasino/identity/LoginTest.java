@@ -87,12 +87,15 @@ class LoginTest {
     @Test
     void refreshesTheProfileAndKeepsTheChipsOnTheNextLogin() throws Exception {
         logIn();
-        db.sql("UPDATE casino_players SET chips = 500").update();
+        db.sql("UPDATE casino_players SET chips = 500, last_seen_at = 'epoch'").update();
         discord.renameMember("Manolo");
 
         logIn();
 
         assertThat(db.sql("SELECT display_name FROM casino_players").query(String.class).single()).isEqualTo("Manolo");
+        assertThat(
+            db.sql("SELECT last_seen_at = profile_updated_at FROM casino_players").query(Boolean.class).single())
+            .isTrue();
         assertThat(db.sql("SELECT chips FROM casino_players").query(Integer.class).single()).isEqualTo(500);
     }
 

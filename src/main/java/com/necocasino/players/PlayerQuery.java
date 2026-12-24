@@ -38,7 +38,7 @@ record PlayerQuery(
             case null -> BY_NAME;
             case "name" -> BY_NAME;
             case "chips" -> Comparator.comparing(AdminPlayerSummary::chips).reversed().thenComparing(BY_NAME);
-            case "recent" -> Comparator.comparing(AdminPlayerSummary::lastLoginAt).reversed().thenComparing(BY_NAME);
+            case "recent" -> Comparator.comparing(AdminPlayerSummary::lastSeenAt).reversed().thenComparing(BY_NAME);
             default -> throw new ApiException(ErrorCode.INVALID_QUERY);
         };
     }

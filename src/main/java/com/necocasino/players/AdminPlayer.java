@@ -14,6 +14,7 @@ public record AdminPlayer(
     boolean blocked,
     Instant createdAt,
     Instant lastLoginAt,
+    Instant lastSeenAt,
     CasinoWallet wallet,
     List<AdminOpenRound> openRounds,
     List<AdminAction> actions
@@ -33,6 +34,7 @@ public record AdminPlayer(
             account.blocked(),
             account.createdAt(),
             account.lastLoginAt(),
+            account.lastSeenAt(),
             wallet,
             openRounds,
             actions);

@@ -9,6 +9,7 @@ public record AdminPlayerSummary(
     String avatarUrl,
     int chips,
     boolean blocked,
-    Instant lastLoginAt
+    Instant lastLoginAt,
+    Instant lastSeenAt
 ) {
 }
