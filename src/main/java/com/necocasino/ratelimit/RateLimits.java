@@ -13,11 +13,13 @@ public class RateLimits {
 
     private final RateLimiter logins;
     private final RateLimiter rounds;
+    private final RateLimiter waits;
     private final RateLimiter exchanges;
 
     public RateLimits(RateLimitProperties properties) {
         this.logins = new RateLimiter(properties.loginsPerMinute(), Duration.ofMinutes(1));
         this.rounds = new RateLimiter(properties.roundRequestsPerSecond(), Duration.ofSeconds(1));
+        this.waits = new RateLimiter(properties.roundWaitsPerSecond(), Duration.ofSeconds(1));
         this.exchanges = new RateLimiter(properties.exchangesPerMinute(), Duration.ofMinutes(1));
     }
 
@@ -27,6 +29,11 @@ public class RateLimits {
 
     public void checkRound(String userId) {
         check(rounds, userId);
+    }
+
+    /** Asking for news goes on its own, so it never uses up the player's moves. */
+    public void checkWait(String userId) {
+        check(waits, userId);
     }
 
     public void checkExchange(String userId) {

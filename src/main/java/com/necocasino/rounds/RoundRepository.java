@@ -25,9 +25,10 @@ public class RoundRepository {
     private static final String INSERT =
         """
             INSERT INTO casino_rounds
-                (user_id, game, state, data, staked_chips, prize_chips, opened_at, expires_at, settled_at)
+                (user_id, game, table_id, state, data, staked_chips, prize_chips, opened_at, expires_at, settled_at)
             VALUES
-                (:userId, :game, :state, CAST(:data AS jsonb), :stakedChips, :prizeChips, :openedAt, :expiresAt, :settledAt)
+                (:userId, :game, :tableId, :state, CAST(:data AS jsonb), :stakedChips, :prizeChips, :openedAt, :expiresAt,
+                 :settledAt)
             RETURNING *
             """;
 
@@ -81,13 +82,15 @@ public class RoundRepository {
         this.jsonMapper = jsonMapper;
     }
 
-    Round insert(String userId, String game, int entryChips, GameStep step, Instant now, Duration timeout) {
+    Round insert(
+        String userId, String game, Integer tableId, int entryChips, GameStep step, Instant now, Duration timeout) {
         Integer prizeChips = step.prizeChips();
 
         return db
             .sql(INSERT)
             .param("userId", userId)
             .param("game", game)
+            .param("tableId", tableId)
             .param("state", prizeChips == null ? Round.OPEN : Round.SETTLED)
             .param("data", step.data().toString())
             .param("stakedChips", Math.addExact(entryChips, step.chargeChips()))
@@ -151,10 +154,12 @@ public class RoundRepository {
             row.getInt("id"),
             row.getString("user_id"),
             row.getString("game"),
+            row.getObject("table_id", Integer.class),
             row.getInt("seq"),
             jsonMapper.readTree(row.getString("data")),
             row.getInt("staked_chips"),
             row.getObject("prize_chips", Integer.class),
+            Round.VOIDED.equals(row.getString("state")),
             toInstant(row, "opened_at"),
             toInstant(row, "expires_at"),
             toInstant(row, "settled_at"));

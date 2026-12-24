@@ -13,6 +13,8 @@ public enum ErrorCode {
     NOT_ADMIN("not_admin", HttpStatus.FORBIDDEN),
     GAME_NOT_FOUND("game_not_found", HttpStatus.NOT_FOUND),
     ROUND_NOT_FOUND("round_not_found", HttpStatus.NOT_FOUND),
+    ROOM_NOT_FOUND("room_not_found", HttpStatus.NOT_FOUND),
+    ROOM_FULL("room_full", HttpStatus.CONFLICT),
     INSUFFICIENT_POINTS("insufficient_points", HttpStatus.CONFLICT),
     INSUFFICIENT_CHIPS("insufficient_chips", HttpStatus.CONFLICT),
     CASH_OUT_LIMIT_REACHED("cash_out_limit_reached", HttpStatus.CONFLICT),

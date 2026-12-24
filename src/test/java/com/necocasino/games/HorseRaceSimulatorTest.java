@@ -91,6 +91,33 @@ class HorseRaceSimulatorTest {
         }
     }
 
+    /** Whoever can't win waits at the goal, out of the way: the others can go through her. */
+    @Test
+    void goesOnUntilSomeoneWhoCanWinArrives() throws IOException {
+        for (HorseRaceMap map : maps()) {
+            int arrivedBefore = 0;
+
+            for (int seed = 0; seed < RACES; seed++) {
+                HorseRace race = new HorseRaceSimulator(map, new Random(seed)).run(start -> start < 2);
+                assertThat(race.winner()).isLessThan(2);
+                assertThat(map.pace().secondsAt(race.distance())).isLessThan(90.0);
+
+                for (int horse = 0; horse < race.paths().size(); horse++) {
+                    HorseRace.Turn last = race.paths().get(horse).getLast();
+                    double toGoal = Point2D.distance(last.x(), last.y(), map.goal().x(), map.goal().y());
+                    boolean arrived = last.distance() < race.distance();
+                    arrivedBefore += arrived ? 1 : 0;
+
+                    assertThat(toGoal < map.horseRadius() + map.goal().radius() + ROUNDING)
+                        .isEqualTo(arrived || horse == race.winner());
+                    assertThat(arrived && horse < 2).isFalse();
+                }
+            }
+
+            assertThat(arrivedBefore).isPositive();
+        }
+    }
+
     @Test
     void refusesAMapWithoutAWayToTheGoal() throws IOException {
         HorseRaceMap map = maps().getFirst();
@@ -99,7 +126,7 @@ class HorseRaceSimulatorTest {
             .add(new HorseRaceMap.Wall(20, List.of(new HorseRaceMap.Point(0, 500), new HorseRaceMap.Point(1000, 500))));
         HorseRaceMap closed = new HorseRaceMap(map.horseRadius(), map.goal(), map.starts(), walls, map.pace());
 
-        assertThatThrownBy(() -> new HorseRaceSimulator(closed, new Random(1)).run())
+        assertThatThrownBy(() -> new HorseRaceSimulator(closed, new Random(1)).run(start -> true))
             .isInstanceOf(IllegalStateException.class);
     }
 
@@ -125,7 +152,8 @@ class HorseRaceSimulatorTest {
     }
 
     private List<HorseRace> races(HorseRaceMap map) {
-        return IntStream.range(0, RACES).mapToObj(seed -> new HorseRaceSimulator(map, new Random(seed)).run()).toList();
+        return IntStream.range(0, RACES)
+            .mapToObj(seed -> new HorseRaceSimulator(map, new Random(seed)).run(start -> true)).toList();
     }
 
     /** How near the middle of a horse gets to the edge of a wall. */

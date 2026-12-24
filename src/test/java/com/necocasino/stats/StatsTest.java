@@ -109,10 +109,10 @@ class StatsTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"'0, 1, 2, 3, 4, 5', 1", "'0, 1, 2, 3', 0"})
-    void leavesTheRacesWithFewerHorsesOutOfTheRatioButNotOutOfTheChips(String horses, int counted) {
+    @CsvSource({"'[0, 1, 2, 3, 4, 5]', 1", "'[0, 1, 2, 3]', 0", "'[0, 1, 2, 3, 4, 5], \"code\": \"01234\"', 0"})
+    void leavesTheRacesWithFewerHorsesOrWithFriendsOutOfTheRatioButNotOutOfTheChips(String horses, int counted) {
         addGame("horse_race", false);
-        play(RIVAL_ID, "horse_race", "settled", "{\"horses\": [" + horses + "]}", 100, 390, NOW);
+        play(RIVAL_ID, "horse_race", "settled", "{\"horses\": " + horses + "}", 100, 390, NOW);
 
         assertThat(statsRepository.findStandings("horse_race", NOW))
             .containsExactly(new Standing(RIVAL_ID, "Rival", "avatar", counted, 0, 100));

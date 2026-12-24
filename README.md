@@ -114,6 +114,10 @@ migration that has been published can't be edited any more: write a new one.
 A game takes two new files here: its rules in `games/`, and their test. Once they are deployed, an admin
 adds its name, texts, risk and limits in **Administrar juegos**, in the site's user menu.
 
+If several players share it, its rules also return a `TableRules` in `tables()`. `TableService` seats the players,
+gives back what the ones who leave have paid and brings each table up to date, so the game only decides.
+`LastStandingRules` seats whoever plays for the same entry, and `HorseRaceRooms` has rooms with a code.
+
 **Don't write a migration for the game's row.** If the game was already added by hand, that migration fails
 and the API can't start.
 

@@ -13,8 +13,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
+import com.necocasino.error.ApiException;
+import com.necocasino.error.ErrorCode;
 import com.necocasino.error.ErrorDto;
 import com.necocasino.ratelimit.RateLimits;
+import com.necocasino.tables.TableService;
 
 import java.security.Principal;
 import java.util.UUID;
@@ -66,11 +69,28 @@ public class RoundController {
         @RequestHeader(IDEMPOTENCY_KEY) UUID key,
         @RequestBody @Valid ActionRequest request) {
         String userId = principal.getName();
+
+        if (request.action().equals(TableService.WAIT)) {
+            return ResponseEntity.ok(wait(userId, id, request));
+        }
+
         rateLimits.checkRound(userId);
         roundSweep.settleExpired(userId);
 
         return ResponseEntity.ok(
             roundService.act(userId, key, id, request.seq(), request.action(), request.input()));
+    }
+
+    /** Players at a table ask all the time, and most times nothing has happened. */
+    private RoundResponse wait(String userId, int id, ActionRequest request) {
+        rateLimits.checkWait(userId);
+        roundSweep.settleExpired(userId);
+
+        if (!request.input().isEmpty()) {
+            throw new ApiException(ErrorCode.INVALID_INPUT);
+        }
+
+        return roundService.glance(userId, id).orElseGet(() -> roundService.catchUp(userId, id));
     }
 
     @ExceptionHandler

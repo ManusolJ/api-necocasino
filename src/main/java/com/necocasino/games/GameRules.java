@@ -45,6 +45,11 @@ public interface GameRules {
         return null;
     }
 
+    /** How players share the game, for the ones they can play together; null in the others. */
+    default TableRules tables() {
+        return null;
+    }
+
     /** How long a round waits for the player's next move. */
     default Duration timeout() {
         return Duration.ofMinutes(10);

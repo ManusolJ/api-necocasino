@@ -132,7 +132,9 @@ class HorseRaceRulesTest {
     }
 
     private HorseRaceRules rules(int seed) {
-        return new HorseRaceRules(new Random(seed), JsonMapper.shared());
+        HorseRaceTracks tracks = new HorseRaceTracks(new Random(seed), JsonMapper.shared());
+
+        return new HorseRaceRules(tracks, new HorseRaceRooms(tracks));
     }
 
     private ObjectNode bet(int horse) {

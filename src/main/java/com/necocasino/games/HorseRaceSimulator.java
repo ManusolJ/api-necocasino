@@ -2,11 +2,12 @@ package com.necocasino.games;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntPredicate;
 import java.util.random.RandomGenerator;
 
 /**
  * Runs one race. The horses go straight ahead, all equally fast, and bounce off the walls and each other a little at
- * random, until one touches the goal. It goes from one bounce to the next instead of moving them bit by bit, so nobody
+ * random, until one who can win touches the goal. If another gets there first, she stays there and nobody hits her. It goes from one bounce to the next instead of moving them bit by bit, so nobody
  * can go through a wall.
  *
  * Some starts are better than others, so which horse gets each one has to be drawn after the bets. The games repo has the
@@ -51,28 +52,30 @@ class HorseRaceSimulator {
         }
     }
 
-    HorseRace run() {
+    /** Runs a race that only the horses on some of the starts can win. */
+    HorseRace run(IntPredicate canWin) {
+        List<Horse> running = new ArrayList<>(horses);
         horses.forEach(this::turn);
 
         for (int bounce = 0; bounce < MAX_BOUNCES; bounce++) {
-            Horse next = horses.getFirst();
+            Horse next = running.getFirst();
             Horse crashed = null;
             Horse other = null;
 
-            for (Horse horse : horses) {
+            for (Horse horse : running) {
                 next = horse.hitsAt < next.hitsAt ? horse : next;
             }
 
             double step = next.hitsAt - distance;
 
-            for (int i = 0; i < horses.size(); i++) {
-                for (int j = i + 1; j < horses.size(); j++) {
-                    double gap = gap(horses.get(i), horses.get(j));
+            for (int i = 0; i < running.size(); i++) {
+                for (int j = i + 1; j < running.size(); j++) {
+                    double gap = gap(running.get(i), running.get(j));
 
                     if (gap < step) {
                         step = gap;
-                        crashed = horses.get(i);
-                        other = horses.get(j);
+                        crashed = running.get(i);
+                        other = running.get(j);
                     }
                 }
             }
@@ -83,14 +86,21 @@ class HorseRaceSimulator {
 
             distance += step;
 
-            for (Horse horse : horses) {
+            for (Horse horse : running) {
                 horse.place = horse.place.plus(horse.direction.times(step));
             }
 
             if (crashed != null) {
                 crash(crashed, other);
             } else if (next.hits == null) {
-                return finish(next);
+                if (canWin.test(horses.indexOf(next))) {
+                    running.forEach(this::note);
+
+                    return finish(next);
+                }
+
+                note(next);
+                running.remove(next);
             } else {
                 bounce(next, next.place.minus(next.hits.nearestTo(next.place)));
             }
@@ -100,8 +110,6 @@ class HorseRaceSimulator {
     }
 
     private HorseRace finish(Horse winner) {
-        horses.forEach(this::note);
-
         return new HorseRace(
             horses.indexOf(winner),
             (int) Math.round(distance),

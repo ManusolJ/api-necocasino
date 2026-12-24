@@ -22,7 +22,7 @@ public record CasinoRound(
         return new CasinoRound(
             round.id(),
             round.game(),
-            round.state(),
+            round.isOpen() ? Round.OPEN : Round.SETTLED,
             round.seq(),
             round.stakedChips(),
             round.prizeChips(),

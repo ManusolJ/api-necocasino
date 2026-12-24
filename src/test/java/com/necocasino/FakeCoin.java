@@ -2,9 +2,10 @@ package com.necocasino;
 
 import org.springframework.context.annotation.Primary;
 
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.random.RandomGenerator;
 
-/** The draws of every game, landing where each test tells them to. */
+/** The draws of every game: coins land where each test tells them to, and the rest is left to chance. */
 @Primary
 public class FakeCoin implements RandomGenerator {
 
@@ -25,6 +26,6 @@ public class FakeCoin implements RandomGenerator {
 
     @Override
     public long nextLong() {
-        throw new UnsupportedOperationException("Only coins are faked");
+        return ThreadLocalRandom.current().nextLong();
     }
 }
