@@ -131,9 +131,9 @@ public class RoundService {
         });
     }
 
-    /** The round as it is, if nothing has to be written for it: the answer to nearly every `wait`. */
+    /** The round as it is, if nothing has to be written for it: the answer to nearly every `wait` at a table. */
     @Transactional(readOnly = true)
-    public Optional<RoundResponse> glance(String userId, int roundId) {
+    public Optional<RoundResponse> glance(String userId, int roundId, ObjectNode input) {
         Round round = find(userId, roundId);
 
         if (!round.isOpen()) {
@@ -141,7 +141,11 @@ public class RoundService {
         }
 
         if (!round.isAtTable()) {
-            throw new ApiException(ErrorCode.ACTION_NOT_ALLOWED);
+            return Optional.empty();
+        }
+
+        if (!input.isEmpty()) {
+            throw new ApiException(ErrorCode.INVALID_INPUT);
         }
 
         Instant now = now();
@@ -153,14 +157,29 @@ public class RoundService {
             : Optional.empty();
     }
 
-    /** Moves the round's table on, which can settle the round, and gives the player more time. */
+    /** Moves the round on, or its table, which can settle it, and gives the player more time. */
     @Transactional
-    public RoundResponse catchUp(String userId, int roundId) {
+    public RoundResponse catchUp(String userId, int roundId, ObjectNode input) {
         chipRepository.lock(userId);
 
         Round round = find(userId, roundId);
+        Instant now = now();
 
-        return round.isOpen() ? catchUp(round, false, now()) : respond(round, null, now());
+        if (!round.isOpen()) {
+            return respond(round, null, now);
+        }
+
+        if (round.isAtTable()) {
+            return catchUp(round, false, now);
+        }
+
+        GameRules rules = gameService.rulesOf(round.game());
+        GameStep step = rules.keepUp(round.data(), round.stakedChips(), input);
+        Round after = round.afterCatchingUp(step, now, rules.timeout());
+
+        roundRepository.update(after);
+
+        return moveChips(after, null, step.chargeChips(), now);
     }
 
     /** Ends a round the player left, unless they came back to it or it was settled meanwhile. */
@@ -200,7 +219,11 @@ public class RoundService {
             return new OpenRound(open.map(round -> toCasinoRound(round, null, now())).orElse(null));
         }
 
-        CasinoRound round = catchUp(userId, open.get().id()).round();
+        chipRepository.lock(userId);
+
+        Round found = find(userId, open.get().id());
+        Instant now = now();
+        CasinoRound round = (found.isOpen() ? catchUp(found, false, now) : respond(found, null, now)).round();
 
         return new OpenRound(round.state().equals(Round.OPEN) ? round : null);
     }

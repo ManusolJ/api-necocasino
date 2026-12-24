@@ -398,7 +398,8 @@ class TableTest {
     private CasinoRound waitFor(int player, CasinoRound round) {
         String userId = players.get(player);
 
-        return roundService.glance(userId, round.id()).orElseGet(() -> roundService.catchUp(userId, round.id()))
+        return roundService.glance(userId, round.id(), NOTHING)
+            .orElseGet(() -> roundService.catchUp(userId, round.id(), NOTHING))
             .round();
     }
 

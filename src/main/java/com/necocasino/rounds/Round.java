@@ -59,7 +59,7 @@ record Round(
         return after(step, seq, now, expiresAt);
     }
 
-    /** The round once its table has moved on by itself. If it is still open, the player has more time. */
+    /** The round once it has moved on without a move of the player. If it is still open, the player has more time. */
     Round afterCatchingUp(GameStep step, Instant now, Duration timeout) {
         return after(step, seq, now, now.plus(timeout));
     }

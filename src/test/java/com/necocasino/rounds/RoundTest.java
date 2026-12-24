@@ -42,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RoundTest {
 
     private static final String COIN_TOSS = "coin_toss";
+    private static final String MOON_ROCKET = "moon_rocket";
     private static final String HEADS = "{\"call\": \"heads\"}";
     private static final ObjectNode NO_INPUT = JsonNodeFactory.instance.objectNode();
 
@@ -68,6 +69,13 @@ class RoundTest {
             """
                 INSERT INTO casino_games
                 VALUES ('test_turns', 'Turnos', '', '', 'chance', 'medium', 1, 1, 100, 50000, false, now())
+                ON CONFLICT DO NOTHING
+                """)
+            .update();
+        db.sql(
+            """
+                INSERT INTO casino_games
+                VALUES ('moon_rocket', 'Cohete', '', '', 'chance', 'variable', 1, 1, 100, 50000, false, now())
                 ON CONFLICT DO NOTHING
                 """)
             .update();
@@ -231,6 +239,67 @@ class RoundTest {
             "round_not_found");
     }
 
+    /** The game asks twice a second: all that is kept is how high it was. */
+    @Test
+    void followsARocketWithoutKeepingEachWait() throws Exception {
+        String opened = body(open(MOON_ROCKET, 100, "{}").andExpect(status().isOk()));
+        int round = JsonPath.read(opened, "$.round.id");
+        db.sql("UPDATE casino_rounds SET data = jsonb_set(data, '{explosion}', '777') WHERE id = ?").param(round)
+            .update();
+
+        String first = body(fly(round, "wait", 120).andExpect(status().isOk()));
+        String second = body(fly(round, "wait", 120).andExpect(jsonPath("$.round.view.height").value(120)));
+
+        assertThat(JsonPath.<Integer>read(second, "$.round.seq")).isZero();
+        assertThat(actions(round)).isEmpty();
+        assertThat(keys()).as("only the one that opened it").isEqualTo(1);
+        assertThat(List.of(opened, first, second, body(openRound(MOON_ROCKET))))
+            .allSatisfy(answer -> assertThat(JsonPath.<Object>read(answer, "$.round.view.explosion")).isNull())
+            .noneMatch(answer -> answer.contains("777"));
+        expectRefusal(fly(round, "wait", 119), 422, "invalid_input");
+
+        fly(round, "jump", 250)
+            .andExpect(jsonPath("$.round.state").value("settled"))
+            .andExpect(jsonPath("$.round.prizeChips").value(250))
+            .andExpect(jsonPath("$.round.view.explosion").value(777))
+            .andExpect(jsonPath("$.chips").value(1150));
+        fly(round, "wait", 260).andExpect(status().isOk()).andExpect(jsonPath("$.round.prizeChips").value(250));
+        assertThat(movements()).containsExactly(-100, 250);
+    }
+
+    @Test
+    void paysTheLastHeightKnownToWhoeverLeavesARocket() throws Exception {
+        int round = JsonPath.read(body(open(MOON_ROCKET, 100, "{}")), "$.round.id");
+        db.sql("UPDATE casino_rounds SET data = jsonb_set(data, '{explosion}', '777') WHERE id = ?").param(round)
+            .update();
+        fly(round, "wait", 180);
+        letExpire(round);
+
+        roundSweep.settleExpired();
+
+        assertThat(movements()).containsExactly(-100, 180);
+    }
+
+    /** The jump and the news that it has blown up can cross each other. */
+    @Test
+    void endsARocketOnceHoweverManyTry() throws Exception {
+        int round = JsonPath.read(body(open(MOON_ROCKET, 100, "{}")), "$.round.id");
+        db.sql("UPDATE casino_rounds SET data = jsonb_set(data, '{explosion}', '777') WHERE id = ?").param(round)
+            .update();
+        ObjectNode height = JsonNodeFactory.instance.objectNode().put("height", 300);
+
+        int accepted =
+            Race.run(20, () -> roundService.act(userId, UUID.randomUUID(), round, 0, "jump", height));
+
+        assertThat(accepted).isEqualTo(1);
+        assertThat(movements()).containsExactly(-100, 300);
+    }
+
+    @Test
+    void refusesToWaitInAGameWhereNothingHappensAlone() throws Exception {
+        expectRefusal(act(openTurns(), 0, "wait"), 422, "action_not_allowed");
+    }
+
     @Test
     void keepsOneRoundOpenPerGame() throws Exception {
         int round = openTurns();
@@ -358,6 +427,12 @@ class RoundTest {
         return send("/api/rounds/" + roundId + "/actions", action(seq, action), UUID.randomUUID());
     }
 
+    private ResultActions fly(int roundId, String action, int height) throws Exception {
+        String body = "{\"seq\": 0, \"action\": \"" + action + "\", \"input\": {\"height\": " + height + "}}";
+
+        return send("/api/rounds/" + roundId + "/actions", body, UUID.randomUUID());
+    }
+
     private ResultActions openRound(String kind) throws Exception {
         return mvc.perform(get("/api/games/" + kind + "/rounds/open").with(user(userId)));
     }
@@ -398,6 +473,14 @@ class RoundTest {
     private int rounds() {
         return db
             .sql("SELECT count(*) FROM casino_rounds WHERE user_id = ?")
+            .param(userId)
+            .query(Integer.class)
+            .single();
+    }
+
+    private int keys() {
+        return db
+            .sql("SELECT count(*) FROM casino_idempotency_keys WHERE user_id = ?")
             .param(userId)
             .query(Integer.class)
             .single();

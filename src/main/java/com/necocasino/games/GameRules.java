@@ -32,6 +32,14 @@ public interface GameRules {
         throw new ApiException(ErrorCode.ACTION_NOT_ALLOWED);
     }
 
+    /**
+     * The game says with `wait` how things are, many times in a round. It isn't a move: nothing is kept of it but the new
+     * state, and the same one can come twice. Only for games where something happens without the player.
+     */
+    default GameStep keepUp(JsonNode data, int stakedChips, ObjectNode input) {
+        throw new ApiException(ErrorCode.ACTION_NOT_ALLOWED);
+    }
+
     /** Ends a round the player left. It must return a prize, 0 included, and charge nothing. */
     default GameStep expire(JsonNode data, int stakedChips) {
         throw new IllegalStateException(kind() + " settles its rounds as they open");

@@ -119,6 +119,18 @@ class StatsTest {
     }
 
     @Test
+    void leavesEveryRocketOutOfTheRatioButNotOutOfTheChips() {
+        addGame("moon_rocket", false);
+        String jumped = "{\"height\": 101, \"explosion\": 300, \"outcome\": \"jumped\"}";
+        String exploded = "{\"height\": 150, \"explosion\": 150, \"outcome\": \"exploded\"}";
+        play(RIVAL_ID, "moon_rocket", "settled", jumped, 100, 101, NOW);
+        play(RIVAL_ID, "moon_rocket", "settled", exploded, 100, 0, NOW);
+
+        assertThat(statsRepository.findStandings("moon_rocket", NOW))
+            .containsExactly(new Standing(RIVAL_ID, "Rival", "avatar", 0, 0, 200));
+    }
+
+    @Test
     void marksEachPlayerOnThisWeeksLeaderboard() throws Exception {
         settle(FakeDiscord.USER_ID, "coin_toss", 300, 0);
         settle(RIVAL_ID, "coin_toss", 100, 195);

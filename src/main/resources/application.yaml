@@ -72,7 +72,7 @@ app:
     logins-per-minute: 10
     exchanges-per-minute: 10
     round-requests-per-second: 5
-    round-waits-per-second: 2
+    round-waits-per-second: 5
 
 server:
   port: 8082
