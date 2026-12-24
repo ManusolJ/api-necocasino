@@ -7,8 +7,8 @@ import java.util.random.RandomGenerator;
 
 /**
  * Runs one race. The horses go straight ahead, all equally fast, and bounce off the walls and each other a little at
- * random, until one who can win touches the goal. If another gets there first, she stays there and nobody hits her. It goes from one bounce to the next instead of moving them bit by bit, so nobody
- * can go through a wall.
+ * random, until one who can win touches the goal. If another gets there first, she stays there and nobody hits her. It
+ * goes from one bounce to the next instead of moving them bit by bit, so nobody can go through a wall.
  *
  * Some starts are better than others, so which horse gets each one has to be drawn after the bets. The games repo has the
  * same rules to try its maps (RaceSimulator): change both together.

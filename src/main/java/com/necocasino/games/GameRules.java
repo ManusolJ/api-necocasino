@@ -7,6 +7,7 @@ import com.necocasino.error.ApiException;
 import com.necocasino.error.ErrorCode;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -55,6 +56,11 @@ public interface GameRules {
 
     /** How players share the game, for the ones they can play together; null in the others. */
     default TableRules tables() {
+        return null;
+    }
+
+    /** The only entries it can be played for, if the catalogue allows them; null when any between its limits will do. */
+    default List<Integer> entries() {
         return null;
     }
 

@@ -84,11 +84,15 @@ abstract class TurnTableRules implements GameRules, TableRules {
         Map<String, Object> rules = new HashMap<>(describeGame());
         rules.put("minPlayers", minPlayers);
         rules.put("maxPlayers", maxPlayers);
-        rules.put("entries", ENTRIES);
         rules.put("pickSeconds", pick.toSeconds());
         rules.put("waitSeconds", TablePot.WAIT_SECONDS);
 
         return rules;
+    }
+
+    @Override
+    public final List<Integer> entries() {
+        return ENTRIES;
     }
 
     @Override
