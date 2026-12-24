@@ -1,15 +1,17 @@
 package com.necocasino.identity;
 
-/** The logged-in player and the guild they play from. */
+/** The logged-in player, the guild they play from, and whether they run the casino. */
 public record CasinoMe(
     User user,
-    Guild guild
+    Guild guild,
+    boolean admin
 ) {
 
-    static CasinoMe of(Player player, DiscordGuild guild) {
+    static CasinoMe of(Player player, DiscordGuild guild, boolean admin) {
         return new CasinoMe(
             new User(player.userId(), player.displayName(), player.avatarUrl()),
-            new Guild(guild.id(), guild.name(), DiscordCdn.iconUrl(guild.id(), guild.icon())));
+            new Guild(guild.id(), guild.name(), DiscordCdn.iconUrl(guild.id(), guild.icon())),
+            admin);
     }
 
     /** The player's Discord profile. */

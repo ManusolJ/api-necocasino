@@ -34,9 +34,11 @@ public class LedgerRepository {
 
     private static final String FIND_PAGE =
         """
-            SELECT l.id, l.kind, l.chips_delta, l.points_delta, l.round_id, r.game, l.created_at
+            SELECT l.id, l.kind, l.chips_delta, l.points_delta, l.round_id, r.game, g.name AS game_name,
+                   l.created_at
             FROM casino_ledger l
             LEFT JOIN casino_rounds r ON r.id = l.round_id
+            LEFT JOIN casino_games g ON g.kind = r.game
             WHERE l.user_id = :userId AND l.id < :before AND l.kind IN (:kinds)
             ORDER BY l.id DESC
             LIMIT :limit
@@ -62,7 +64,7 @@ public class LedgerRepository {
             .query(Integer.class)
             .single();
 
-        return new CasinoLedgerEntry(id, kind.code(), chipsDelta, pointsDelta, null, null, createdAt);
+        return new CasinoLedgerEntry(id, kind.code(), chipsDelta, pointsDelta, null, null, null, createdAt);
     }
 
     /** Records a round's charge or prize. */

@@ -10,6 +10,7 @@ public enum ErrorCode {
     NOT_AUTHENTICATED("not_authenticated", HttpStatus.UNAUTHORIZED),
     EXCLUDED("excluded", HttpStatus.FORBIDDEN),
     CSRF_INVALID("csrf_invalid", HttpStatus.FORBIDDEN),
+    NOT_ADMIN("not_admin", HttpStatus.FORBIDDEN),
     GAME_NOT_FOUND("game_not_found", HttpStatus.NOT_FOUND),
     ROUND_NOT_FOUND("round_not_found", HttpStatus.NOT_FOUND),
     INSUFFICIENT_POINTS("insufficient_points", HttpStatus.CONFLICT),

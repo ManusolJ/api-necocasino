@@ -2,6 +2,7 @@ package com.necocasino.games;
 
 import org.springframework.stereotype.Service;
 
+import com.necocasino.config.CasinoProperties;
 import com.necocasino.error.ApiException;
 import com.necocasino.error.ErrorCode;
 
@@ -15,16 +16,22 @@ import java.util.stream.Collectors;
 public class GameService {
 
     private final GameRepository gameRepository;
+    private final CasinoProperties casinoProperties;
     private final Map<String, GameRules> rulesByKind;
 
-    public GameService(GameRepository gameRepository, List<GameRules> rules) {
+    public GameService(
+        GameRepository gameRepository, CasinoProperties casinoProperties, List<GameRules> rules) {
         this.gameRepository = gameRepository;
+        this.casinoProperties = casinoProperties;
         this.rulesByKind = rules.stream().collect(Collectors.toMap(GameRules::kind, Function.identity()));
     }
 
-    /** The game as that player sees it. */
+    /** The game as that player sees it. A hidden one only exists for admins, who can try it before showing it. */
     public Game get(String userId, String kind) {
-        return gameRepository.find(userId, kind).orElseThrow(() -> new ApiException(ErrorCode.GAME_NOT_FOUND));
+        return gameRepository
+            .find(userId, kind)
+            .filter(game -> !game.hidden() || casinoProperties.isAdmin(userId))
+            .orElseThrow(() -> new ApiException(ErrorCode.GAME_NOT_FOUND));
     }
 
     public GameRules rulesOf(String kind) {
@@ -54,7 +61,12 @@ public class GameService {
     }
 
     GameList list(String userId, GameQuery query) {
-        List<CasinoGameSummary> games = gameRepository.findAll(userId).stream().map(Game::summary).toList();
+        List<CasinoGameSummary> games = gameRepository
+            .findAll(userId)
+            .stream()
+            .filter(game -> !game.hidden())
+            .map(Game::summary)
+            .toList();
 
         return new GameList(query.apply(games));
     }

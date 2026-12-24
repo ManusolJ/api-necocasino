@@ -55,12 +55,13 @@ public class RoundService {
     /** Charges the entry and starts a round, which some games settle at once. */
     @Transactional
     public RoundResponse open(String userId, UUID key, String kind, long entryChips, ObjectNode input) {
-        Game game = gameService.get(userId, kind);
         String request = "open:" + kind + ":" + entryChips + ":" + input;
 
         chipRepository.lock(userId);
 
         return idempotencyService.once(userId, key, request, RoundResponse.class, () -> {
+            Game game = gameService.get(userId, kind);
+
             if (roundRepository.findOpen(userId, kind).isPresent()) {
                 throw new ApiException(ErrorCode.ROUND_ALREADY_OPEN);
             }

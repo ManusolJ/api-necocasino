@@ -17,8 +17,11 @@ import java.lang.annotation.RetentionPolicy;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
             "CASINO_GUILD_ID=" + FakeDiscord.GUILD_ID,
+            "CASINO_ADMIN_IDS=" + IntegrationTest.ADMIN_ID + ", 1",
             "DISCORD_CLIENT_ID=test-client",
             "DISCORD_CLIENT_SECRET=test-secret",
             "DISCORD_BOT_TOKEN=" + FakeDiscord.BOT_TOKEN})
 public @interface IntegrationTest {
+
+    String ADMIN_ID = "555555555555555555";
 }

@@ -7,10 +7,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.FormHttpMessageConverter;
 
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
@@ -39,9 +43,9 @@ import com.necocasino.identity.LoginFailureHandler;
 import java.util.List;
 
 /**
- * Discord login, and who may call what: health is public and everything else needs a session; CORS lets only the site
- * call with credentials. No request cache: login always returns to the site, so an anonymous request must not create a
- * session row.
+ * Discord login, and who may call what: health is public, `/api/admin` is for admins and everything else needs a
+ * session; CORS lets only the site call with credentials. No request cache: login always returns to the site, so an
+ * anonymous request must not create a session row.
  */
 @Configuration
 public class SecurityConfig {
@@ -70,6 +74,8 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers("/actuator/health")
                 .permitAll()
+                .requestMatchers("/api/admin/**")
+                .access(onlyAdmins())
                 .anyRequest()
                 .authenticated())
             .oauth2Login(login -> login
@@ -83,7 +89,7 @@ public class SecurityConfig {
                 .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint(notAuthenticated())
-                .accessDeniedHandler(csrfInvalid()))
+                .accessDeniedHandler(refused()))
             .build();
     }
 
@@ -141,8 +147,16 @@ public class SecurityConfig {
         return (request, response, exception) -> errorWriter.write(response, ErrorCode.NOT_AUTHENTICATED);
     }
 
-    /** The CSRF check is the only rule that refuses a logged-in user. */
-    private AccessDeniedHandler csrfInvalid() {
-        return (request, response, exception) -> errorWriter.write(response, ErrorCode.CSRF_INVALID);
+    /** Asked on every request, so an admin taken off the list stops being one without logging out. */
+    private AuthorizationManager<RequestAuthorizationContext> onlyAdmins() {
+        return (authentication, context) -> new AuthorizationDecision(
+            casinoProperties.isAdmin(authentication.get().getName()));
+    }
+
+    /** What a logged-in user can be refused for: a write without its token, or not being an admin. */
+    private AccessDeniedHandler refused() {
+        return (request, response, exception) -> errorWriter.write(
+            response,
+            exception instanceof CsrfException ? ErrorCode.CSRF_INVALID : ErrorCode.NOT_ADMIN);
     }
 }

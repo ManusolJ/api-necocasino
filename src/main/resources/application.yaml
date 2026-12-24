@@ -52,6 +52,7 @@ app:
   casino:
     frontend-url: ${CASINO_FRONTEND_URL:http://localhost:4200}
     guild-id: ${CASINO_GUILD_ID:}
+    admin-ids: ${CASINO_ADMIN_IDS:}
   discord:
     api-url: https://discord.com/api/v10
     client-id: ${DISCORD_CLIENT_ID:}

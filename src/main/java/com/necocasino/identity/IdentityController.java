@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import org.springframework.security.web.csrf.CsrfToken;
 
+import com.necocasino.config.CasinoProperties;
 import com.necocasino.error.ApiException;
 import com.necocasino.error.ErrorCode;
 
@@ -19,10 +20,13 @@ public class IdentityController {
 
     private final GuildService guildService;
     private final PlayerRepository playerRepository;
+    private final CasinoProperties casinoProperties;
 
-    public IdentityController(GuildService guildService, PlayerRepository playerRepository) {
+    public IdentityController(
+        GuildService guildService, PlayerRepository playerRepository, CasinoProperties casinoProperties) {
         this.guildService = guildService;
         this.playerRepository = playerRepository;
+        this.casinoProperties = casinoProperties;
     }
 
     /** The logged-in player and their guild. */
@@ -32,7 +36,9 @@ public class IdentityController {
             .findProfile(principal.getName())
             .orElseThrow(() -> new ApiException(ErrorCode.NOT_AUTHENTICATED));
 
-        return ResponseEntity.ok(CasinoMe.of(player, guildService.getGuild()));
+        boolean admin = casinoProperties.isAdmin(player.userId());
+
+        return ResponseEntity.ok(CasinoMe.of(player, guildService.getGuild(), admin));
     }
 
     /** The session's CSRF token, masked anew on every read. */
