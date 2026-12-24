@@ -2,8 +2,6 @@ package com.necocasino.identity;
 
 import org.springframework.stereotype.Service;
 
-import org.springframework.boot.restclient.RestTemplateBuilder;
-
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
@@ -11,12 +9,13 @@ import org.springframework.security.oauth2.core.user.OAuth2UserAuthority;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
-import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Turns a Discord login into a player. Membership is checked here, before Spring Security authenticates the session, so
@@ -27,35 +26,50 @@ public class DiscordUserService implements OAuth2UserService<OAuth2UserRequest, 
 
     private static final String ID_ATTRIBUTE = "id";
 
+    private final RestClient restClient;
     private final DiscordClient discordClient;
     private final PlayerRepository playerRepository;
-    private final DefaultOAuth2UserService userInfoService;
 
     public DiscordUserService(
-        DiscordClient discordClient, PlayerRepository playerRepository, RestTemplateBuilder restTemplateBuilder) {
+        RestClient.Builder builder, DiscordClient discordClient, PlayerRepository playerRepository) {
+        this.restClient = builder.build();
         this.discordClient = discordClient;
         this.playerRepository = playerRepository;
-        this.userInfoService = new DefaultOAuth2UserService();
-        this.userInfoService.setRestOperations(restTemplateBuilder.build());
     }
 
     @Override
     public OAuth2User loadUser(OAuth2UserRequest request) {
-        OAuth2User user = userInfoService.loadUser(request);
+        String userId;
 
-        playerRepository.saveProfile(Player.from(getMember(user.getName())));
+        try {
+            userId = getUserId(request);
+            playerRepository.saveProfile(Player.from(getMember(userId)));
+        } catch (RestClientException ex) {
+            throw new OAuth2AuthenticationException(new OAuth2Error(LoginError.DISCORD_UNAVAILABLE.code()), ex);
+        }
 
-        Map<String, Object> attributes = Map.of(ID_ATTRIBUTE, user.getName());
+        Map<String, Object> attributes = Map.of(ID_ATTRIBUTE, userId);
 
         return new DefaultOAuth2User(List.of(new OAuth2UserAuthority(attributes)), attributes, ID_ATTRIBUTE);
     }
 
+    /** Who the access token belongs to. */
+    private String getUserId(OAuth2UserRequest request) {
+        DiscordMember.User user = restClient
+            .get()
+            .uri(request.getClientRegistration().getProviderDetails().getUserInfoEndpoint().getUri())
+            .headers(headers -> headers.setBearerAuth(request.getAccessToken().getTokenValue()))
+            .retrieve()
+            .body(DiscordMember.User.class);
+
+        return Optional
+            .ofNullable(user)
+            .map(DiscordMember.User::id)
+            .orElseThrow(() -> loginFailure(LoginError.DISCORD_UNAVAILABLE));
+    }
+
     private DiscordMember getMember(String userId) {
-        try {
-            return discordClient.findMember(userId).orElseThrow(() -> loginFailure(LoginError.NOT_MEMBER));
-        } catch (RestClientException ex) {
-            throw new OAuth2AuthenticationException(new OAuth2Error(LoginError.DISCORD_UNAVAILABLE.code()), ex);
-        }
+        return discordClient.findMember(userId).orElseThrow(() -> loginFailure(LoginError.NOT_MEMBER));
     }
 
     private OAuth2AuthenticationException loginFailure(LoginError error) {
