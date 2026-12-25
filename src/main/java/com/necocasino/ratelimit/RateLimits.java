@@ -11,12 +11,14 @@ import java.time.Duration;
 @Component
 public class RateLimits {
 
+    private final RateLimiter farm;
     private final RateLimiter logins;
     private final RateLimiter rounds;
     private final RateLimiter waits;
     private final RateLimiter exchanges;
 
     public RateLimits(RateLimitProperties properties) {
+        this.farm = new RateLimiter(properties.farmRequestsPerSecond(), Duration.ofSeconds(1));
         this.logins = new RateLimiter(properties.loginsPerMinute(), Duration.ofMinutes(1));
         this.rounds = new RateLimiter(properties.roundRequestsPerSecond(), Duration.ofSeconds(1));
         this.waits = new RateLimiter(properties.roundWaitsPerSecond(), Duration.ofSeconds(1));
@@ -38,6 +40,10 @@ public class RateLimits {
 
     public void checkExchange(String userId) {
         check(exchanges, userId);
+    }
+
+    public void checkFarm(String userId) {
+        check(farm, userId);
     }
 
     private void check(RateLimiter limiter, String userId) {

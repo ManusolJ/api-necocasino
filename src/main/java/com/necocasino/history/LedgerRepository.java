@@ -32,6 +32,19 @@ public class LedgerRepository {
             RETURNING id
             """;
 
+    private static final String INSERT_FARM =
+        """
+            INSERT INTO casino_ledger (user_id, kind, chips_delta, created_at)
+            VALUES (:userId, :kind, :chipsDelta, :createdAt)
+            """;
+
+    private static final String SUM_FARMED =
+        """
+            SELECT COALESCE(SUM(chips_delta), 0)
+            FROM casino_ledger
+            WHERE user_id = :userId AND kind IN ('farm_sale', 'farm_visit') AND created_at >= :since
+            """;
+
     private static final String SUM_CASHED_OUT =
         """
             SELECT COALESCE(SUM(points_delta), 0)
@@ -104,6 +117,26 @@ public class LedgerRepository {
             .single();
 
         return new CasinoLedgerEntry(id, LedgerKind.DAILY_GIFT.code(), chipsDelta, 0, null, null, null, createdAt);
+    }
+
+    /** Records what the farm paid or cost. */
+    public void recordFarm(String userId, LedgerKind kind, int chipsDelta, Instant createdAt) {
+        db.sql(INSERT_FARM)
+            .param("userId", userId)
+            .param("kind", kind.code())
+            .param("chipsDelta", chipsDelta)
+            .param("createdAt", createdAt.atOffset(ZoneOffset.UTC))
+            .update();
+    }
+
+    /** Chips the farm has paid the player since then; what it cost doesn't count. */
+    public int sumFarmedChips(String userId, Instant since) {
+        return db
+            .sql(SUM_FARMED)
+            .param("userId", userId)
+            .param("since", since.atOffset(ZoneOffset.UTC))
+            .query(Integer.class)
+            .single();
     }
 
     /** Points the player has cashed out since then, whatever guild they went to. */

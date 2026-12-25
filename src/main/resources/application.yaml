@@ -68,11 +68,16 @@ app:
   daily-gift:
     chips: 1000
     below-chips: 1000
+  farm:
+    daily-limit-chips: 2000
+    visit-bricks: 1
+    visit-chips: 50, 75, 100, 125, 150, 200, 300
   leaderboard:
     min-rounds: 20
   rate-limit:
     logins-per-minute: 10
     exchanges-per-minute: 10
+    farm-requests-per-second: 10
     round-requests-per-second: 5
     round-waits-per-second: 5
 

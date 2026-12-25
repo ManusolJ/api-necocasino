@@ -7,6 +7,9 @@ public enum LedgerKind {
     CASH_OUT("cash_out"),
     DAILY_GIFT("daily_gift"),
     ADJUSTMENT("adjustment"),
+    FARM_SALE("farm_sale"),
+    FARM_VISIT("farm_visit"),
+    FARM_BUILD("farm_build"),
     ROUND_CHARGE("round_charge"),
     ROUND_PRIZE("round_prize"),
     ROUND_REFUND("round_refund");

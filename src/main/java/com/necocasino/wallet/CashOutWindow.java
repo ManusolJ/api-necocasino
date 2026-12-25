@@ -4,13 +4,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
-/** The day a cash-out or a gift counts towards: midnight to midnight in the exchange's time zone. */
-record CashOutWindow(
+/** The day a cash-out, a gift or the farm's sales count towards: midnight to midnight in the exchange's time zone. */
+public record CashOutWindow(
     Instant startsAt,
     Instant resetsAt
 ) {
 
-    static CashOutWindow at(Instant now, ZoneId timeZone) {
+    public static CashOutWindow at(Instant now, ZoneId timeZone) {
         LocalDate today = LocalDate.ofInstant(now, timeZone);
 
         return new CashOutWindow(

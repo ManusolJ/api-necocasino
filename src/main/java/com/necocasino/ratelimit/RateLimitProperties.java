@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Positive;
 public record RateLimitProperties(
     @Positive int loginsPerMinute,
     @Positive int exchangesPerMinute,
+    @Positive int farmRequestsPerSecond,
     @Positive int roundRequestsPerSecond,
     @Positive int roundWaitsPerSecond
 ) {
